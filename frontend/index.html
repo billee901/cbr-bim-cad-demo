@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CBRkit + BIM + CAD 共享应用 Demo</title>
+    <link rel="stylesheet" href="/static/styles.css">
+    <!-- Chart.js 用于绘制饼图 -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <!-- Three.js ES Module（用于 BIM 3D 体量可视化，已下载到本地） -->
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "/static/vendor/three.module.js"
+        }
+    }
+    </script>
+</head>
+<body>
+    <!-- 顶部导航 -->
+    <header class="header">
+        <div class="header-inner">
+            <a href="/" class="logo">
+                <span class="logo-icon">CBR</span>
+                <span class="logo-text">BIM + CAD 共享检索 Demo</span>
+            </a>
+            <nav class="nav">
+                <a href="/casebase" data-route="casebase">案例库</a>
+                <a href="/narrative" data-route="narrative">滚动叙事</a>
+                <a href="/archive" data-route="archive">历史档案</a>
+                <a href="/retrieve" data-route="retrieve">检索</a>
+                <a href="/about" data-route="about">关于</a>
+            </nav>
+            <div class="status-bar" id="statusBar">
+                <span class="status-dot" id="statusDot"></span>
+                <span id="statusText">检查中...</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主体 -->
+    <main class="main">
+        <!-- 历史档案视图 -->
+        <section id="view-archive" class="view hidden">
+            <div class="view-header">
+                <h1>历史档案识别</h1>
+                <p class="view-subtitle">
+                    上传扫描档案（PDF/图片）→ Unlimited-OCR 识别 → 自动抽取经济技术指标和构件信息 → 入库可检索
+                </p>
+            </div>
+            <div class="archive-grid">
+                <!-- 左侧：上传区 -->
+                <div class="archive-upload-panel">
+                    <div class="archive-status" id="ocrStatus">OCR 服务状态检查中...</div>
+                    <div class="archive-upload-zone" id="archiveUploadZone">
+                        <input type="file" id="archiveFileInput" accept=".pdf,.png,.jpg,.jpeg,.webp,.bmp,.tiff,.tif" hidden>
+                        <div class="upload-prompt">
+                            <span class="upload-icon">📄</span>
+                            <p>点击选择或拖入档案文件</p>
+                            <p class="upload-hint">支持 PDF / JPG / PNG（扫描件或电子件均可）</p>
+                        </div>
+                    </div>
+                    <div class="archive-samples">
+                        <p class="samples-title">示例档案：</p>
+                        <button class="btn btn-secondary btn-sm" data-sample="residential">住宅工程档案（BIM）</button>
+                        <button class="btn btn-secondary btn-sm" data-sample="commercial">商业综合体（CAD）</button>
+                        <button class="btn btn-secondary btn-sm" data-sample="school">学校档案（Manual）</button>
+                    </div>
+                    <div class="archive-actions">
+                        <button class="btn btn-primary" id="archiveIngestBtn" disabled>一键识别入库</button>
+                    </div>
+                </div>
+
+                <!-- 右侧：处理流程 + 结果 -->
+                <div class="archive-result-panel">
+                    <div class="archive-steps" id="archiveSteps">
+                        <div class="archive-step" data-step="upload">
+                            <span class="step-icon">1</span>
+                            <span class="step-label">上传档案</span>
+                            <span class="step-status">待开始</span>
+                        </div>
+                        <div class="archive-step" data-step="ocr">
+                            <span class="step-icon">2</span>
+                            <span class="step-label">OCR 识别</span>
+                            <span class="step-status">待开始</span>
+                        </div>
+                        <div class="archive-step" data-step="extract">
+                            <span class="step-icon">3</span>
+                            <span class="step-label">属性抽取</span>
+                            <span class="step-status">待开始</span>
+                        </div>
+                        <div class="archive-step" data-step="classify">
+                            <span class="step-icon">4</span>
+                            <span class="step-label">自动分类</span>
+                            <span class="step-status">待开始</span>
+                        </div>
+                        <div class="archive-step" data-step="ingest">
+                            <span class="step-icon">5</span>
+                            <span class="step-label">入库</span>
+                            <span class="step-status">待开始</span>
+                        </div>
+                    </div>
+                    <div id="archiveResult" class="archive-result-content">
+                        <p class="empty-state">上传档案后点击"一键识别入库"开始处理</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 案例库视图 -->
+        <section id="view-casebase" class="view hidden">
+            <div class="view-header">
+                <h1>混合案例库</h1>
+                <p class="view-subtitle">
+                    同一案例库中 BIM(IFC) 和 CAD(DXF) 来源案例共存 — CBRkit 通过统一 attribute_value 接口检索
+                </p>
+            </div>
+            <div class="filter-bar">
+                <label class="filter-item">
+                    <input type="checkbox" id="filter-bim" checked> BIM 来源
+                </label>
+                <label class="filter-item">
+                    <input type="checkbox" id="filter-cad" checked> CAD 来源
+                </label>
+                <label class="filter-item">
+                    <input type="checkbox" id="filter-manual" checked> 手工录入
+                </label>
+                <span class="filter-count" id="caseCount">0 个案例</span>
+                <button class="btn btn-secondary btn-sm" id="toggleOverview3dBtn">3D 总览</button>
+            </div>
+            <div id="overview3dContainer" class="overview-3d-container hidden">
+                <div class="overview-3d-header">
+                    <h3>案例库 3D 鸟瞰总览</h3>
+                    <div class="overview-legend">
+                        <span class="legend-item"><span class="legend-dot" style="background:#8b5cf6"></span> BIM</span>
+                        <span class="legend-item"><span class="legend-dot" style="background:#f97316"></span> CAD</span>
+                        <span class="legend-item"><span class="legend-dot" style="background:#6b7280"></span> Manual</span>
+                    </div>
+                </div>
+                <div id="overview3dCanvas" class="overview-3d-canvas">3D 总览加载中...</div>
+                <p class="overview-3d-hint">建筑高度基于实际楼层数 · 宽度基于总建面 · 拖拽旋转 · 滚轮缩放</p>
+            </div>
+            <div class="table-container">
+                <table class="case-table" id="caseTable">
+                    <thead>
+                        <tr>
+                            <th>案例ID</th>
+                            <th>名称</th>
+                            <th>来源</th>
+                            <th>容积率</th>
+                            <th>建筑密度</th>
+                            <th>绿地率</th>
+                            <th>总建面(m²)</th>
+                            <th>高度(m)</th>
+                            <th>楼层数</th>
+                            <th>BIM构件数</th>
+                            <th>CAD完整度</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="caseTbody"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- 检索视图 -->
+        <section id="view-retrieve" class="view hidden">
+            <div class="view-header">
+                <h1>CBRkit 检索</h1>
+                <p class="view-subtitle">
+                    上传 IFC/DXF 或选择内置案例作为查询 — 同时检索 BIM 和 CAD 来源案例
+                </p>
+            </div>
+            <div class="retrieve-grid">
+                <!-- 左侧：查询输入 -->
+                <div class="query-panel">
+                    <div class="tabs">
+                        <button class="tab active" data-tab="builtin">内置案例</button>
+                        <button class="tab" data-tab="upload">上传文件</button>
+                        <button class="tab" data-tab="manual">手工填表</button>
+                    </div>
+
+                    <!-- 内置案例选择 -->
+                    <div class="tab-content active" id="tab-builtin">
+                        <label>选择查询案例</label>
+                        <select id="builtinCaseSelect" class="select-input"></select>
+                        <div class="query-actions">
+                            <button class="btn btn-primary" id="retrieveByBuiltinBtn">检索</button>
+                            <button class="btn btn-secondary" id="abCompareBtn">A/B 对比</button>
+                        </div>
+                    </div>
+
+                    <!-- 文件上传 -->
+                    <div class="tab-content" id="tab-upload">
+                        <div class="upload-zone" id="uploadZone">
+                            <input type="file" id="fileInput" accept=".ifc,.ifczip,.ifcxml,.dxf,.dwg" hidden>
+                            <div class="upload-prompt">
+                                <span class="upload-icon">📁</span>
+                                <p>点击选择或拖入文件</p>
+                                <p class="upload-hint">支持 .ifc / .dxf</p>
+                            </div>
+                        </div>
+                        <div id="uploadResult" class="upload-result hidden"></div>
+                        <div class="query-actions">
+                            <button class="btn btn-primary" id="retrieveByUploadBtn" disabled>用上传文件检索</button>
+                        </div>
+                    </div>
+
+                    <!-- 手工填表 -->
+                    <div class="tab-content" id="tab-manual">
+                        <div class="form-grid">
+                            <label>容积率 <input type="number" id="m-plot-ratio" value="2.5" step="0.1" min="0" max="10"></label>
+                            <label>建筑密度 <input type="number" id="m-density" value="0.30" step="0.01" min="0" max="1"></label>
+                            <label>绿地率 <input type="number" id="m-green" value="0.30" step="0.01" min="0" max="1"></label>
+                            <label>总建面(m²) <input type="number" id="m-area" value="50000" step="100" min="0"></label>
+                            <label>高度(m) <input type="number" id="m-height" value="60" step="1" min="0"></label>
+                            <label>楼层数 <input type="number" id="m-storeys" value="15" step="1" min="1"></label>
+                            <label>建筑栋数 <input type="number" id="m-count" value="1" step="1" min="1"></label>
+                            <label>Top K <input type="number" id="m-topk" value="5" step="1" min="1" max="20"></label>
+                        </div>
+                        <div class="query-actions">
+                            <button class="btn btn-primary" id="retrieveByManualBtn">检索</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右侧：检索结果 -->
+                <div class="results-panel">
+                    <div class="results-header">
+                        <h2 id="resultsTitle">检索结果</h2>
+                        <span id="resultsMode" class="mode-badge"></span>
+                    </div>
+                    <div id="resultsContainer" class="results-container">
+                        <div class="empty-state">
+                            <p>请在左侧选择案例或上传文件后点击"检索"</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 案例详情视图 -->
+        <section id="view-detail" class="view hidden">
+            <div class="view-header">
+                <button class="btn btn-back" id="backBtn">← 返回</button>
+                <h1 id="detailTitle">案例详情</h1>
+                <span id="detailSource" class="source-badge"></span>
+            </div>
+            <div class="detail-grid" id="detailGrid"></div>
+        </section>
+
+        <!-- 关于视图 -->
+        <section id="view-about" class="view hidden">
+            <div class="view-header">
+                <h1>关于本 Demo</h1>
+                <p class="view-subtitle">CBRkit + BIM(IFC) + CAD(DXF) + FreeCAD 开源平台</p>
+            </div>
+            <div class="about-content">
+                <div class="about-card">
+                    <h3>🎯 核心验证目标</h3>
+                    <ul>
+                        <li>同一案例库中 CAD(DXF) 和 BIM(IFC) 案例共存</li>
+                        <li>CBRkit 通过统一 attribute_value 接口同时检索两种来源</li>
+                        <li>前端区分来源并展示对应明细（BIM 构件 / CAD 图层）</li>
+                        <li>示例 IFC 文件由 FreeCAD 脚本生成，演示开源平台协同</li>
+                    </ul>
+                </div>
+                <div class="about-card">
+                    <h3>🏗️ 技术架构</h3>
+                    <ul>
+                        <li><strong>后端</strong>：FastAPI + Python 3.9</li>
+                        <li><strong>CBRkit</strong>：Python 3.13+ 子进程桥接 + 降级检索</li>
+                        <li><strong>BIM 解析</strong>：ifcopenshell（缺失时降级 mock）</li>
+                        <li><strong>CAD 解析</strong>：ezdxf + shapely</li>
+                        <li><strong>前端</strong>：vanilla JS + Chart.js（无框架）</li>
+                        <li><strong>开源平台</strong>：FreeCAD（LGPL）</li>
+                    </ul>
+                </div>
+                <div class="about-card">
+                    <h3>📐 检索权重</h3>
+                    <table class="weights-table">
+                        <thead>
+                            <tr><th>模式</th><th>attr</th><th>bim</th><th>cad</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>CBRkit</td><td>0.30</td><td>0.40</td><td>0.30</td></tr>
+                            <tr><td>降级</td><td>0.50</td><td>0.30</td><td>0.20</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="about-card">
+                    <h3>📊 系统状态</h3>
+                    <pre id="aboutStatus">加载中...</pre>
+                </div>
+            </div>
+        </section>
+
+        <!-- 滚动叙事视图 -->
+        <section id="view-narrative" class="view hidden">
+            <div id="narrative3dCanvas" class="narrative-3d-canvas"></div>
+            <div id="narrativeOverlay" class="narrative-overlay">
+                <div class="narrative-section" data-index="0">
+                    <h1 class="narrative-title">混合案例库</h1>
+                    <p class="narrative-subtitle">向下滚动探索案例库中的每一栋建筑</p>
+                    <div class="narrative-scroll-hint">↓ 向下滚动</div>
+                </div>
+                <!-- 案例详情 section 将由 JS 动态生成 -->
+            </div>
+        </section>
+    </main>
+
+    <!-- 详情弹窗 -->
+    <div id="caseDetailModal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="modalTitle">案例详情</h2>
+                <button class="modal-close" id="modalClose">×</button>
+            </div>
+            <div class="modal-body" id="modalBody"></div>
+        </div>
+    </div>
+
+    <!-- Loading 遮罩 -->
+    <div id="loadingOverlay" class="loading-overlay hidden">
+        <div class="loading-spinner"></div>
+        <p id="loadingText">检索中...</p>
+    </div>
+
+    <script type="module" src="/static/bim-3d.js"></script>
+    <script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,910 @@
+{
+  "version": "1.0.0",
+  "cases": [
+    {
+      "case_id": "case_bim_001",
+      "case_name": "广州天河某商业综合体",
+      "source": "bim",
+      "attribute_value": {
+        "plot_ratio": 3.5,
+        "building_density": 0.35,
+        "green_ratio": 0.25,
+        "total_floor_area_m2": 85000.0,
+        "height_m": 96.0,
+        "storeys": 26,
+        "building_count": 1
+      },
+      "bim_elements": {
+        "element_type_counts": {
+          "IfcWall": 320,
+          "IfcSlab": 80,
+          "IfcColumn": 156,
+          "IfcBeam": 240,
+          "IfcDoor": 180,
+          "IfcWindow": 240,
+          "IfcSpace": 320,
+          "IfcStair": 12,
+          "IfcRoof": 4
+        },
+        "material_breakdown": {
+          "C35混凝土": {
+            "elements": 320,
+            "volume_m3": 4800.0,
+            "area_m2": 12000.0
+          },
+          "Q345钢": {
+            "elements": 240,
+            "volume_m3": 320.0,
+            "area_m2": 8000.0
+          },
+          "中空玻璃": {
+            "elements": 240,
+            "volume_m3": 80.0,
+            "area_m2": 4200.0
+          },
+          "铝合金": {
+            "elements": 180,
+            "volume_m3": 12.0,
+            "area_m2": 1200.0
+          }
+        },
+        "storey_heights": {
+          "F1": 5.4,
+          "F2": 4.5,
+          "F3-F25": 3.6,
+          "F26": 4.2
+        },
+        "total_elements": 1552,
+        "space_count": 320
+      },
+      "cad_indicators": null,
+      "meta": {
+        "ifc_schema": "IFC4",
+        "authoring_tool": "Revit",
+        "parse_mode": "real",
+        "file_hash": "b80a3f9e2c1d4a5b",
+        "warnings": []
+      }
+    },
+    {
+      "case_id": "case_cad_001",
+      "case_name": "上海浦东某住宅小区",
+      "source": "cad",
+      "attribute_value": {
+        "plot_ratio": 2.8,
+        "building_density": 0.22,
+        "green_ratio": 0.38,
+        "total_floor_area_m2": 62000.0,
+        "height_m": 80.0,
+        "storeys": 22,
+        "building_count": 8
+      },
+      "bim_elements": null,
+      "cad_indicators": {
+        "raw_indicators": {
+          "plot_ratio": 2.8,
+          "building_density": 22.0,
+          "green_ratio": 38.0,
+          "total_floor_area": 62000.0,
+          "land_area": 22143.0,
+          "height": 80.0,
+          "building_count": 8
+        },
+        "layers": {
+          "A-WALL": {
+            "entity_count": 680,
+            "original_names": [
+              "WALL",
+              "墙体",
+              "A-WALL"
+            ],
+            "entity_types": {
+              "LWPOLYLINE": 380,
+              "LINE": 300
+            }
+          },
+          "A-DOOR": {
+            "entity_count": 240,
+            "original_names": [
+              "DOOR",
+              "门"
+            ],
+            "entity_types": {
+              "INSERT": 240
+            }
+          },
+          "A-WIND": {
+            "entity_count": 320,
+            "original_names": [
+              "WINDOW",
+              "窗"
+            ],
+            "entity_types": {
+              "INSERT": 320
+            }
+          },
+          "A-AXIS": {
+            "entity_count": 96,
+            "original_names": [
+              "AXIS",
+              "轴线"
+            ],
+            "entity_types": {
+              "LINE": 96
+            }
+          },
+          "A-ECON-TEXT": {
+            "entity_count": 38,
+            "original_names": [
+              "经济技术指标"
+            ],
+            "entity_types": {
+              "MTEXT": 22,
+              "TEXT": 16
+            }
+          },
+          "SITE-REDLINE": {
+            "entity_count": 4,
+            "original_names": [
+              "A-SITE-REDL"
+            ],
+            "entity_types": {
+              "LWPOLYLINE": 4
+            }
+          }
+        },
+        "building_outlines_count": 8,
+        "site_boundary": "yes",
+        "data_completeness": 0.95,
+        "tarch_version": "TArch (detected)"
+      },
+      "meta": {
+        "dxf_version": "AC1027",
+        "parse_mode": "real",
+        "file_hash": "a91b4e7d3c2f5b8a",
+        "source_file": "sample_cad_residential.dxf",
+        "warnings": [
+          "tarch_entities_found: {'TCH_WALL': 320, 'TCH_WINDOW': 280}"
+        ]
+      }
+    },
+    {
+      "case_id": "case_bim_002",
+      "case_name": "深圳南山某办公塔楼",
+      "source": "bim",
+      "attribute_value": {
+        "plot_ratio": 4.2,
+        "building_density": 0.42,
+        "green_ratio": 0.18,
+        "total_floor_area_m2": 95000.0,
+        "height_m": 148.0,
+        "storeys": 38,
+        "building_count": 1
+      },
+      "bim_elements": {
+        "element_type_counts": {
+          "IfcWall": 480,
+          "IfcSlab": 60,
+          "IfcColumn": 200,
+          "IfcBeam": 380,
+          "IfcDoor": 240,
+          "IfcWindow": 360,
+          "IfcSpace": 480,
+          "IfcStair": 16,
+          "IfcCurtainWall": 80,
+          "IfcRoof": 2
+        },
+        "material_breakdown": {
+          "C40混凝土": {
+            "elements": 480,
+            "volume_m3": 6800.0,
+            "area_m2": 14500.0
+          },
+          "Q390钢": {
+            "elements": 380,
+            "volume_m3": 580.0,
+            "area_m2": 11000.0
+          },
+          "Low-E玻璃": {
+            "elements": 360,
+            "volume_m3": 120.0,
+            "area_m2": 8500.0
+          },
+          "铝合金幕墙": {
+            "elements": 80,
+            "volume_m3": 45.0,
+            "area_m2": 6800.0
+          }
+        },
+        "storey_heights": {
+          "F1": 6.0,
+          "F2": 4.8,
+          "F3-F37": 3.6,
+          "F38": 5.4
+        },
+        "total_elements": 2298,
+        "space_count": 480
+      },
+      "cad_indicators": null,
+      "meta": {
+        "ifc_schema": "IFC4X3",
+        "authoring_tool": "ArchiCAD",
+        "parse_mode": "real",
+        "file_hash": "c70d2f8e1b3a5c9d",
+        "warnings": []
+      }
+    },
+    {
+      "case_id": "case_cad_002",
+      "case_name": "杭州西湖某学校教学楼",
+      "source": "cad",
+      "attribute_value": {
+        "plot_ratio": 1.2,
+        "building_density": 0.18,
+        "green_ratio": 0.42,
+        "total_floor_area_m2": 18500.0,
+        "height_m": 24.0,
+        "storeys": 6,
+        "building_count": 3
+      },
+      "bim_elements": null,
+      "cad_indicators": {
+        "raw_indicators": {
+          "plot_ratio": 1.2,
+          "building_density": 18.0,
+          "green_ratio": 42.0,
+          "total_floor_area": 18500.0,
+          "land_area": 15417.0,
+          "height": 24.0,
+          "building_count": 3
+        },
+        "layers": {
+          "A-WALL": {
+            "entity_count": 280,
+            "original_names": [
+              "墙体",
+              "A-WALL"
+            ],
+            "entity_types": {
+              "LWPOLYLINE": 180,
+              "LINE": 100
+            }
+          },
+          "A-DOOR": {
+            "entity_count": 96,
+            "original_names": [
+              "门"
+            ],
+            "entity_types": {
+              "INSERT": 96
+            }
+          },
+          "A-WIND": {
+            "entity_count": 120,
+            "original_names": [
+              "窗"
+            ],
+            "entity_types": {
+              "INSERT": 120
+            }
+          },
+          "A-AXIS": {
+            "entity_count": 48,
+            "original_names": [
+              "AXIS"
+            ],
+            "entity_types": {
+              "LINE": 48
+            }
+          },
+          "A-ECON-TEXT": {
+            "entity_count": 18,
+            "original_names": [
+              "经济技术指标"
+            ],
+            "entity_types": {
+              "MTEXT": 12,
+              "TEXT": 6
+            }
+          },
+          "SITE-REDLINE": {
+            "entity_count": 2,
+            "original_names": [
+              "用地红线"
+            ],
+            "entity_types": {
+              "LWPOLYLINE": 2
+            }
+          }
+        },
+        "building_outlines_count": 3,
+        "site_boundary": "yes",
+        "data_completeness": 1.0,
+        "tarch_version": null
+      },
+      "meta": {
+        "dxf_version": "AC1024",
+        "parse_mode": "real",
+        "file_hash": "d82c5a9b1f4e7c3a",
+        "source_file": "sample_cad_school.dxf",
+        "warnings": []
+      }
+    },
+    {
+      "case_id": "case_bim_003",
+      "case_name": "苏州工业园某工业厂房",
+      "source": "bim",
+      "attribute_value": {
+        "plot_ratio": 0.8,
+        "building_density": 0.55,
+        "green_ratio": 0.15,
+        "total_floor_area_m2": 12000.0,
+        "height_m": 12.0,
+        "storeys": 1,
+        "building_count": 2
+      },
+      "bim_elements": {
+        "element_type_counts": {
+          "IfcWall": 80,
+          "IfcSlab": 20,
+          "IfcColumn": 60,
+          "IfcBeam": 120,
+          "IfcDoor": 24,
+          "IfcWindow": 36,
+          "IfcSpace": 8,
+          "IfcRoof": 12,
+          "IfcFooting": 60
+        },
+        "material_breakdown": {
+          "C30混凝土": {
+            "elements": 80,
+            "volume_m3": 1200.0,
+            "area_m2": 3500.0
+          },
+          "Q345钢": {
+            "elements": 120,
+            "volume_m3": 180.0,
+            "area_m2": 4200.0
+          },
+          "压型钢板": {
+            "elements": 20,
+            "volume_m3": 35.0,
+            "area_m2": 5500.0
+          }
+        },
+        "storey_heights": {
+          "F1": 12.0
+        },
+        "total_elements": 440,
+        "space_count": 8
+      },
+      "cad_indicators": null,
+      "meta": {
+        "ifc_schema": "IFC2X3",
+        "authoring_tool": "Tekla",
+        "parse_mode": "real",
+        "file_hash": "e93f6b2c4d8a1c7e",
+        "warnings": []
+      }
+    },
+    {
+      "case_id": "case_cad_003",
+      "case_name": "成都金牛某医院门诊楼",
+      "source": "cad",
+      "attribute_value": {
+        "plot_ratio": 2.0,
+        "building_density": 0.28,
+        "green_ratio": 0.32,
+        "total_floor_area_m2": 38000.0,
+        "height_m": 48.0,
+        "storeys": 12,
+        "building_count": 1
+      },
+      "bim_elements": null,
+      "cad_indicators": {
+        "raw_indicators": {
+          "plot_ratio": 2.0,
+          "building_density": 28.0,
+          "green_ratio": 32.0,
+          "total_floor_area": 38000.0,
+          "land_area": 19000.0,
+          "height": 48.0,
+          "building_count": 1
+        },
+        "layers": {
+          "A-WALL": {
+            "entity_count": 420,
+            "original_names": [
+              "WALL",
+              "A-WALL"
+            ],
+            "entity_types": {
+              "LWPOLYLINE": 280,
+              "LINE": 140
+            }
+          },
+          "A-DOOR": {
+            "entity_count": 180,
+            "original_names": [
+              "DOOR",
+              "门"
+            ],
+            "entity_types": {
+              "INSERT": 180
+            }
+          },
+          "A-WIND": {
+            "entity_count": 240,
+            "original_names": [
+              "WINDOW",
+              "窗"
+            ],
+            "entity_types": {
+              "INSERT": 240
+            }
+          },
+          "A-AXIS": {
+            "entity_count": 72,
+            "original_names": [
+              "AXIS",
+              "轴线"
+            ],
+            "entity_types": {
+              "LINE": 72
+            }
+          },
+          "A-ECON-TEXT": {
+            "entity_count": 28,
+            "original_names": [
+              "经济技术指标"
+            ],
+            "entity_types": {
+              "MTEXT": 18,
+              "TEXT": 10
+            }
+          },
+          "SITE-REDLINE": {
+            "entity_count": 2,
+            "original_names": [
+              "A-SITE-REDL"
+            ],
+            "entity_types": {
+              "LWPOLYLINE": 2
+            }
+          }
+        },
+        "building_outlines_count": 1,
+        "site_boundary": "yes",
+        "data_completeness": 0.95,
+        "tarch_version": "TArch (detected)"
+      },
+      "meta": {
+        "dxf_version": "AC1027",
+        "parse_mode": "real",
+        "file_hash": "f04a7c3e5b9d2e8c",
+        "source_file": "sample_cad_hospital.dxf",
+        "warnings": [
+          "tarch_entities_found: {'TCH_WALL': 240, 'TCH_DOOR': 150}"
+        ]
+      }
+    },
+    {
+      "case_id": "case_manual_001",
+      "case_name": "北京朝阳某文化中心（手工录入）",
+      "source": "manual",
+      "attribute_value": {
+        "plot_ratio": 1.6,
+        "building_density": 0.3,
+        "green_ratio": 0.35,
+        "total_floor_area_m2": 24000.0,
+        "height_m": 28.0,
+        "storeys": 5,
+        "building_count": 1
+      },
+      "bim_elements": null,
+      "cad_indicators": null,
+      "meta": {
+        "parse_mode": "manual",
+        "warnings": []
+      }
+    },
+    {
+      "case_id": "case_archive_bim_41711",
+      "case_name": "广州番禺某学校",
+      "source": "bim",
+      "attribute_value": {
+        "plot_ratio": 0.5,
+        "building_density": 0.5,
+        "green_ratio": 0.5,
+        "total_floor_area_m2": 0.5,
+        "height_m": 0.5,
+        "storeys": 1,
+        "building_count": 1
+      },
+      "attribute_value_normalized": {
+        "plot_ratio": 0.0625,
+        "building_density": 0.5,
+        "green_ratio": 0.5,
+        "total_floor_area_m2": 3e-06,
+        "height_m": 0.001,
+        "storeys": 0.0,
+        "building_count": 0.0
+      },
+      "bim_elements": {
+        "element_type_counts": {
+          "IfcWall": 145,
+          "IfcSlab": 115,
+          "IfcColumn": 125,
+          "IfcDoor": 25,
+          "IfcWindow": 110
+        },
+        "material_breakdown": {},
+        "storey_heights": {},
+        "total_elements": 520,
+        "space_count": 0
+      },
+      "cad_indicators": {
+        "raw_indicators": {},
+        "layers": {
+          "A-WALL": {
+            "entity_count": 175,
+            "original_names": [
+              "A-WALL",
+              "墙体图层"
+            ],
+            "entity_types": {}
+          },
+          "A-DOOR": {
+            "entity_count": 55,
+            "original_names": [
+              "A-DOOR",
+              "门图层"
+            ],
+            "entity_types": {}
+          },
+          "A-WIND": {
+            "entity_count": 40,
+            "original_names": [
+              "A-WIND",
+              "窗图层"
+            ],
+            "entity_types": {}
+          },
+          "A-AXIS": {
+            "entity_count": 25,
+            "original_names": [
+              "A-AXIS",
+              "轴线图层"
+            ],
+            "entity_types": {}
+          }
+        },
+        "building_outlines_count": 2,
+        "site_boundary": "no",
+        "data_completeness": 0.2,
+        "tarch_version": null
+      },
+      "meta": {
+        "parse_mode": "mock",
+        "file_hash": "34c1000f97158e7c",
+        "archive_filename": "sample_archive_residential.pdf",
+        "archive_id": "ARC-3695",
+        "project_name": "广州番禺某学校",
+        "ocr_service_url": "http://localhost:10000",
+        "page_count": 3,
+        "warnings": [
+          "ocr_service_unavailable: using mock markdown",
+          "real_ocr_failed: Client error '400 Bad Request' for url 'http://localhost:10000/v1/chat/completions'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/400"
+        ],
+        "graphical_assets": {
+          "preview_type": "bim_plan",
+          "can_render": true,
+          "render_hint": "基于构件类型计数生成平面图（520 个构件）"
+        }
+      }
+    },
+    {
+      "case_id": "case_archive_bim_41956",
+      "case_name": "广州番禺某学校",
+      "source": "bim",
+      "attribute_value": {
+        "plot_ratio": 0.5,
+        "building_density": 0.5,
+        "green_ratio": 0.5,
+        "total_floor_area_m2": 0.5,
+        "height_m": 0.5,
+        "storeys": 1,
+        "building_count": 1
+      },
+      "attribute_value_normalized": {
+        "plot_ratio": 0.0625,
+        "building_density": 0.5,
+        "green_ratio": 0.5,
+        "total_floor_area_m2": 3e-06,
+        "height_m": 0.001,
+        "storeys": 0.0,
+        "building_count": 0.0
+      },
+      "bim_elements": {
+        "element_type_counts": {
+          "IfcWall": 145,
+          "IfcSlab": 115,
+          "IfcColumn": 125,
+          "IfcDoor": 25,
+          "IfcWindow": 110
+        },
+        "material_breakdown": {},
+        "storey_heights": {},
+        "total_elements": 520,
+        "space_count": 0
+      },
+      "cad_indicators": {
+        "raw_indicators": {},
+        "layers": {
+          "A-WALL": {
+            "entity_count": 175,
+            "original_names": [
+              "A-WALL",
+              "墙体图层"
+            ],
+            "entity_types": {}
+          },
+          "A-DOOR": {
+            "entity_count": 55,
+            "original_names": [
+              "A-DOOR",
+              "门图层"
+            ],
+            "entity_types": {}
+          },
+          "A-WIND": {
+            "entity_count": 40,
+            "original_names": [
+              "A-WIND",
+              "窗图层"
+            ],
+            "entity_types": {}
+          },
+          "A-AXIS": {
+            "entity_count": 25,
+            "original_names": [
+              "A-AXIS",
+              "轴线图层"
+            ],
+            "entity_types": {}
+          }
+        },
+        "building_outlines_count": 2,
+        "site_boundary": "no",
+        "data_completeness": 0.2,
+        "tarch_version": null
+      },
+      "meta": {
+        "parse_mode": "mock",
+        "file_hash": "34c1000f97158e7c",
+        "archive_filename": "sample_archive_residential.pdf",
+        "archive_id": "ARC-3695",
+        "project_name": "广州番禺某学校",
+        "ocr_service_url": "http://localhost:10000",
+        "page_count": 3,
+        "warnings": [
+          "ocr_service_unavailable: using mock markdown",
+          "real_ocr_failed: Client error '400 Bad Request' for url 'http://localhost:10000/v1/chat/completions'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/400"
+        ],
+        "graphical_assets": {
+          "preview_type": "bim_plan",
+          "can_render": true,
+          "render_hint": "基于构件类型计数生成平面图（520 个构件）"
+        }
+      }
+    },
+    {
+      "case_id": "case_archive_bim_42098",
+      "case_name": "广州番禺某学校",
+      "source": "bim",
+      "attribute_value": {
+        "plot_ratio": 5.5,
+        "building_density": 0.15,
+        "green_ratio": 0.25,
+        "total_floor_area_m2": 28695.0,
+        "height_m": 107.0,
+        "storeys": 29,
+        "building_count": 8
+      },
+      "attribute_value_normalized": {
+        "plot_ratio": 0.6875,
+        "building_density": 0.15,
+        "green_ratio": 0.25,
+        "total_floor_area_m2": 0.143475,
+        "height_m": 0.214,
+        "storeys": 0.282828,
+        "building_count": 0.142857
+      },
+      "bim_elements": {
+        "element_type_counts": {
+          "IfcWall": 145,
+          "IfcSlab": 115,
+          "IfcColumn": 125,
+          "IfcDoor": 25,
+          "IfcWindow": 110
+        },
+        "material_breakdown": {},
+        "storey_heights": {},
+        "total_elements": 520,
+        "space_count": 0
+      },
+      "cad_indicators": {
+        "raw_indicators": {
+          "plot_ratio": 5.5,
+          "building_density": 15.0,
+          "green_ratio": 25.0,
+          "total_floor_area": 28695.0,
+          "land_area": 5695.0,
+          "height": 107.0,
+          "building_count": 8.0,
+          "storeys": 29.0
+        },
+        "layers": {
+          "A-WALL": {
+            "entity_count": 175,
+            "original_names": [
+              "A-WALL",
+              "墙体图层"
+            ],
+            "entity_types": {}
+          },
+          "A-DOOR": {
+            "entity_count": 55,
+            "original_names": [
+              "A-DOOR",
+              "门图层"
+            ],
+            "entity_types": {}
+          },
+          "A-WIND": {
+            "entity_count": 40,
+            "original_names": [
+              "A-WIND",
+              "窗图层"
+            ],
+            "entity_types": {}
+          },
+          "A-AXIS": {
+            "entity_count": 25,
+            "original_names": [
+              "A-AXIS",
+              "轴线图层"
+            ],
+            "entity_types": {}
+          }
+        },
+        "building_outlines_count": 2,
+        "site_boundary": "yes",
+        "data_completeness": 1.0,
+        "tarch_version": null
+      },
+      "meta": {
+        "parse_mode": "mock",
+        "file_hash": "34c1000f97158e7c",
+        "archive_filename": "sample_archive_residential.pdf",
+        "archive_id": "ARC-3695",
+        "project_name": "广州番禺某学校",
+        "ocr_service_url": "http://localhost:10000",
+        "page_count": 3,
+        "warnings": [
+          "ocr_service_unavailable: using mock markdown",
+          "real_ocr_failed: Client error '400 Bad Request' for url 'http://localhost:10000/v1/chat/completions'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/400"
+        ],
+        "graphical_assets": {
+          "preview_type": "bim_plan",
+          "can_render": true,
+          "render_hint": "基于构件类型计数生成平面图（520 个构件）"
+        }
+      }
+    },
+    {
+      "case_id": "case_archive_bim_42117",
+      "case_name": "广州番禺某学校",
+      "source": "bim",
+      "attribute_value": {
+        "plot_ratio": 5.5,
+        "building_density": 0.15,
+        "green_ratio": 0.25,
+        "total_floor_area_m2": 28695.0,
+        "height_m": 107.0,
+        "storeys": 29,
+        "building_count": 8
+      },
+      "attribute_value_normalized": {
+        "plot_ratio": 0.6875,
+        "building_density": 0.15,
+        "green_ratio": 0.25,
+        "total_floor_area_m2": 0.143475,
+        "height_m": 0.214,
+        "storeys": 0.282828,
+        "building_count": 0.142857
+      },
+      "bim_elements": {
+        "element_type_counts": {
+          "IfcWall": 145,
+          "IfcSlab": 115,
+          "IfcColumn": 125,
+          "IfcDoor": 25,
+          "IfcWindow": 110
+        },
+        "material_breakdown": {},
+        "storey_heights": {},
+        "total_elements": 520,
+        "space_count": 0
+      },
+      "cad_indicators": {
+        "raw_indicators": {
+          "plot_ratio": 5.5,
+          "building_density": 15.0,
+          "green_ratio": 25.0,
+          "total_floor_area": 28695.0,
+          "land_area": 5695.0,
+          "height": 107.0,
+          "building_count": 8.0,
+          "storeys": 29.0
+        },
+        "layers": {
+          "A-WALL": {
+            "entity_count": 175,
+            "original_names": [
+              "A-WALL",
+              "墙体图层"
+            ],
+            "entity_types": {}
+          },
+          "A-DOOR": {
+            "entity_count": 55,
+            "original_names": [
+              "A-DOOR",
+              "门图层"
+            ],
+            "entity_types": {}
+          },
+          "A-WIND": {
+            "entity_count": 40,
+            "original_names": [
+              "A-WIND",
+              "窗图层"
+            ],
+            "entity_types": {}
+          },
+          "A-AXIS": {
+            "entity_count": 25,
+            "original_names": [
+              "A-AXIS",
+              "轴线图层"
+            ],
+            "entity_types": {}
+          }
+        },
+        "building_outlines_count": 2,
+        "site_boundary": "yes",
+        "data_completeness": 1.0,
+        "tarch_version": null
+      },
+      "meta": {
+        "parse_mode": "mock",
+        "file_hash": "34c1000f97158e7c",
+        "archive_filename": "sample_archive_residential.pdf",
+        "archive_id": "ARC-3695",
+        "project_name": "广州番禺某学校",
+        "ocr_service_url": "http://localhost:10000",
+        "page_count": 3,
+        "warnings": [
+          "ocr_service_unavailable: using mock markdown",
+          "real_ocr_failed: Client error '400 Bad Request' for url 'http://localhost:10000/v1/chat/completions'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/400"
+        ],
+        "graphical_assets": {
+          "preview_type": "bim_plan",
+          "can_render": true,
+          "render_hint": "基于构件类型计数生成平面图（520 个构件）"
+        }
+      }
+    }
+  ]
+}

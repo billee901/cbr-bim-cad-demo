@@ -1,0 +1,11 @@
+# CBRkit + BIM + CAD Demo — 主依赖（Python 3.9+ 主环境）
+# CBRkit 单独装在 Python 3.13+ 环境，通过 scripts/cbrkit_python.sh 子进程桥接
+fastapi>=0.110
+uvicorn[standard]>=0.27
+pydantic>=2.5
+python-multipart>=0.0.6
+shapely>=2.0
+numpy>=1.24
+ezdxf>=1.1
+# ifcopenshell 是可选依赖 — 缺失时 BIM 解析降级为 mock 模式
+# 安装方法: pip install ifcopenshell
