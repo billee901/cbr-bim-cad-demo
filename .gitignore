@@ -31,3 +31,6 @@ data/cache/
 # Tarballs
 *.tar.gz
 *.zip
+
+# Generated SVG cache (large, regenerate locally)
+data/svg_cache/

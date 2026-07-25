@@ -1,0 +1,13 @@
+.venv
+__pycache__
+*.pyc
+*.pyo
+.git
+.gitignore
+.github
+data/archives/*
+!data/archives/.gitkeep
+data/svg_cache/*
+!data/svg_cache/.gitkeep
+.DS_Store
+*.log

@@ -1,11 +1,39 @@
-# CBRkit + BIM + CAD Demo — 主依赖（Python 3.9+ 主环境）
-# CBRkit 单独装在 Python 3.13+ 环境，通过 scripts/cbrkit_python.sh 子进程桥接
+# CBRkit + BIM + CAD Demo — 统一依赖（项目 .venv，Python 3.14）
+#
+# 架构变更（2026-07-22）：
+#   CBRkit + ifcopenshell 已封装进项目 .venv，不再需要双 Python 环境。
+#   所有依赖统一安装在一个 venv 内，不与其他项目混用。
+#
+# 安装方法：
+#   python3.14 -m venv .venv
+#   .venv/bin/pip install -r requirements.txt
+
+# --- Web 框架 ---
 fastapi>=0.110
 uvicorn[standard]>=0.27
 pydantic>=2.5
 python-multipart>=0.0.6
-shapely>=2.0
-numpy>=1.24
+
+# --- CBR 检索引擎（核心） ---
+cbrkit>=1.5
+
+# --- BIM 解析 ---
+ifcopenshell>=0.8
+
+# --- CAD 解析 ---
 ezdxf>=1.1
-# ifcopenshell 是可选依赖 — 缺失时 BIM 解析降级为 mock 模式
-# 安装方法: pip install ifcopenshell
+
+# --- DWG → PDF 转换（多引擎，按效果自动切换） ---
+# ezdwg：MIT 许可，Rust 核心直接读 DWG，无需外部程序（开源备选）
+# pymupdf：ezdxf PyMuPDF 后端直出 PDF 字节流 + 统计页数
+# 注：本项目真实"电子报批"DWG 含天正/代理对象，开源解析器(ezdwg/LibreDWG)无法解码，
+#     需安装 ODA File Converter（免费 EULA，非开源，商业级内核）作为首选解析引擎，
+#     下载地址 https://www.opendesign.com/guestfiles/oda_file_converter 后置于 PATH。
+ezdwg[dxf]>=0.5
+pymupdf>=1.24
+
+# --- 几何计算 ---
+shapely>=2.0
+
+# --- 数值计算 ---
+numpy>=1.24

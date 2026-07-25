@@ -113,6 +113,9 @@ class CADExtractionResult:
     building_outlines_wkt: List[str] = field(default_factory=list)
     # 用地红线 WKT
     site_boundary_wkt: Optional[str] = None
+    # 坐标系
+    crs: Optional[str] = "guangzhou"  # 默认广州坐标系
+    crs_confidence: float = 1.0  # 坐标系确定度 0.0-1.0
     # 数据完整度 0.0-1.0
     data_completeness: float = 0.0
     # 解析模式：real / mock
@@ -237,7 +240,18 @@ class CADExtractor:
             result.building_outlines_wkt = self._extract_building_outlines(msp)
             result.site_boundary_wkt = self._extract_site_boundary(msp)
 
-        # 5. 数据完整度
+        # 5. 坐标系检测（基于轮廓坐标范围）
+        points = self._collect_coordinate_points(result)
+        if points:
+            try:
+                from .coordinate import detect_crs_from_coordinates
+                crs_id, conf = detect_crs_from_coordinates(points)
+                result.crs = crs_id
+                result.crs_confidence = conf
+            except Exception as e:
+                logger.debug(f"坐标系检测跳过: {e}")
+
+        # 6. 数据完整度
         result.data_completeness = self._compute_completeness(result)
 
         return result
@@ -403,6 +417,36 @@ class CADExtractor:
         except Exception as e:
             logger.debug(f"site_boundary extract failed: {e}")
         return None
+
+    @staticmethod
+    def _collect_coordinate_points(result: CADExtractionResult) -> List[Tuple[float, float]]:
+        """从提取结果中收集坐标点用于坐标系检测"""
+        points: List[Tuple[float, float]] = []
+        # 从建筑轮廓 WKT 解析
+        for wkt in result.building_outlines_wkt:
+            try:
+                wkt = wkt.strip()
+                if wkt.startswith("POLYGON"):
+                    coords_str = wkt[wkt.index("((") + 2 : wkt.rindex("))")]
+                    for pair in coords_str.split(","):
+                        parts = pair.strip().split()
+                        if len(parts) >= 2:
+                            points.append((float(parts[0]), float(parts[1])))
+            except Exception:
+                continue
+        # 从用地红线 WKT 解析
+        if result.site_boundary_wkt:
+            try:
+                wkt = result.site_boundary_wkt.strip()
+                if wkt.startswith("POLYGON"):
+                    coords_str = wkt[wkt.index("((") + 2 : wkt.rindex("))")]
+                    for pair in coords_str.split(","):
+                        parts = pair.strip().split()
+                        if len(parts) >= 2:
+                            points.append((float(parts[0]), float(parts[1])))
+            except Exception:
+                pass
+        return points
 
     @staticmethod
     def _compute_completeness(result: CADExtractionResult) -> float:

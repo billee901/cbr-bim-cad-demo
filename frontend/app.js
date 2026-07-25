@@ -16,6 +16,12 @@
 
     const API_BASE = "/api";
 
+    // CBR 检索配置：系统给出建议项，用户可自行勾选指标并调整权重
+    const RET_CFG = {
+        indicators: {}, // key -> { label, enabled, weight, min, max }
+        dims: { attr: 0.30, bim: 0.40, cad: 0.30 },
+    };
+
     // ===========================================================================
     // 工具函数
     // ===========================================================================
@@ -146,14 +152,17 @@
             cad: document.getElementById("filter-cad").checked,
             manual: document.getElementById("filter-manual").checked,
         };
-        const filtered = state.cases.filter(c => filters[c.source]);
+        const all = state.cases;
+        const filtered = all.filter(c => filters[c.source]);
         document.getElementById("caseCount").textContent = `${filtered.length} 个案例`;
 
         tbody.innerHTML = filtered.map(c => {
+            const seq = all.indexOf(c) + 1;
             const attr = c.attribute_value || {};
             const bimCount = c.has_bim ? (c.bim_elements_count ?? "—") : "—";
             const cadComplete = c.has_cad ? pct(c.cad_completeness ?? 0) : "—";
             return `<tr>
+                <td class="case-seq">${seq}</td>
                 <td class="case-id">${c.case_id}</td>
                 <td class="case-name">${c.case_name}</td>
                 <td>${sourceBadge(c.source)}</td>
@@ -285,6 +294,20 @@
         requestAnimationFrame(tryRenderNarrative);
     }
 
+    let _mapInitialized = false;
+    function initMapViewIfNeeded() {
+        if (_mapInitialized) return;
+        _mapInitialized = true;
+        // 使用动态导入加载 map-view.js（ES Module）
+        import('/static/map-view.js').then(mod => {
+            setTimeout(() => mod.activateMapView('mapContainer'), 100);
+        }).catch(err => {
+            console.error('地图模块加载失败:', err);
+            document.getElementById('mapError').textContent = '地图模块加载失败，请刷新重试';
+            document.getElementById('mapError').classList.remove('hidden');
+        });
+    }
+
     let _scrollHandler = null;
     function setupScrollListener() {
         if (_scrollHandler) window.removeEventListener('scroll', _scrollHandler);
@@ -387,9 +410,26 @@
         if (c.has_cad) {
             const cad = c.cad_indicators || {};
             const layers = cad.layers || {};
-            html += `<div class="detail-card"><h3>CAD 图形预览（DXF → SVG）</h3>`;
-            html += `<div id="cadPreviewSvg" class="svg-preview-container">加载中...</div>`;
-            html += `<p class="svg-hint">从 DXF 模型空间渲染（按图层着色：墙体/门/窗/轴线/红线）</p>`;
+            html += `<div class="detail-card"><h3>CAD 图形预览</h3>`;
+            html += `<div style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;">`;
+            html += `<a href="/cad-viewer?case_id=${encodeURIComponent(c.case_id)}" class="btn btn-primary" target="_blank" style="text-decoration:none;">🔷 CAD-Viewer 交互预览</a>`;
+            html += `</div>`;
+
+            // 缩放工具栏
+            html += `<div class="cad-viewport-toolbar">`;
+            html += `<span class="svg-hint" style="margin:0">从 DXF 模型空间渲染（按图层着色：墙体/门/窗/轴线/红线）</span>`;
+            html += `<div class="cad-zoom-controls">`;
+            html += `<button type="button" data-zoom="out" title="缩小（或按住 Ctrl/⌘ 滚轮向下）">−</button>`;
+            html += `<span class="cad-zoom-label" id="cadZoomLabel">100%</span>`;
+            html += `<button type="button" data-zoom="in" title="放大（或按住 Ctrl/⌘ 滚轮向上）">+</button>`;
+            html += `<button type="button" data-zoom="fit" title="适应窗口">适应</button>`;
+            html += `<button type="button" data-zoom="reset" title="重置为 100%">1:1</button>`;
+            html += `</div></div>`;
+
+            // 充满显示框的缩放视图
+            html += `<div id="cadSvgViewport" class="cad-svg-viewport" title="滚轮缩放 · 拖拽平移">`;
+            html += `<div id="cadSvgStage" class="cad-svg-stage"><div id="cadPreviewSvg" class="svg-preview-container">加载中...</div></div>`;
+            html += `</div>`;
             html += `</div>`;
 
             html += `<div class="detail-card"><h3>CAD 图层列表</h3>`;
@@ -459,6 +499,7 @@
                         if (hintEl) hintEl.textContent = "基于 IFC 构件类型计数生成 3D 建筑体量（拖拽旋转 · 滚轮缩放）";
                         if (!d3Rendered) {
                             d3Rendered = true;
+                            const t0 = Date.now();
                             const tryRender3D = () => {
                                 if (window.renderBimPlan3D) {
                                     try {
@@ -466,11 +507,22 @@
                                     } catch (e) {
                                         console.error('3D 渲染失败:', e);
                                         d3Rendered = false;
-                                        d3Container.innerHTML = '<p style="color:#ef4444;padding:12px">3D 渲染失败: ' + e.message + '</p>';
+                                        d3Container.innerHTML = '<p style="color:#ef4444;padding:12px">3D 渲染失败: ' + (e && e.message ? e.message : e) + '</p>';
                                     }
-                                } else {
-                                    setTimeout(tryRender3D, 100);
+                                    return;
                                 }
+                                // 兜底：动态加载 bim-3d 模块（暴露真实错误，便于定位）
+                                if (!window.__bim3dLoadPromise) {
+                                    window.__bim3dLoadPromise = import('/static/bim-3d.js').catch((err) => err);
+                                }
+                                if (Date.now() - t0 > 10000) {
+                                    window.__bim3dLoadPromise.then((res) => {
+                                        const msg = res instanceof Error ? res.message : '模块加载超时';
+                                        d3Container.innerHTML = '<p style="color:#ef4444;padding:12px">3D 模块加载失败：' + msg + '<br>请按 F12 打开 Console 查看详细错误。</p>';
+                                    });
+                                    return;
+                                }
+                                setTimeout(tryRender3D, 100);
                             };
                             requestAnimationFrame(tryRender3D);
                         }
@@ -494,6 +546,7 @@
                         if (hintEl) hintEl.textContent = "加载示例 GLTF/GLB 建筑模型（支持动画 · 拖拽旋转 · 滚轮缩放）";
                         if (!gltfRendered) {
                             gltfRendered = true;
+                            const t0 = Date.now();
                             const tryLoadGLTF = () => {
                                 if (window.loadGLTFModel) {
                                     try {
@@ -501,11 +554,21 @@
                                     } catch (e) {
                                         console.error('GLTF 加载失败:', e);
                                         gltfRendered = false;
-                                        gltfContainer.innerHTML = '<p style="color:#ef4444;padding:12px">GLTF 加载失败: ' + e.message + '</p>';
+                                        gltfContainer.innerHTML = '<p style="color:#ef4444;padding:12px">GLTF 加载失败: ' + (e && e.message ? e.message : e) + '</p>';
                                     }
-                                } else {
-                                    setTimeout(tryLoadGLTF, 100);
+                                    return;
                                 }
+                                if (!window.__bim3dLoadPromise) {
+                                    window.__bim3dLoadPromise = import('/static/bim-3d.js').catch((err) => err);
+                                }
+                                if (Date.now() - t0 > 10000) {
+                                    window.__bim3dLoadPromise.then((res) => {
+                                        const msg = res instanceof Error ? res.message : '模块加载超时';
+                                        gltfContainer.innerHTML = '<p style="color:#ef4444;padding:12px">GLTF 模块加载失败：' + msg + '<br>请按 F12 打开 Console 查看详细错误。</p>';
+                                    });
+                                    return;
+                                }
+                                setTimeout(tryLoadGLTF, 100);
                             };
                             requestAnimationFrame(tryLoadGLTF);
                         }
@@ -540,6 +603,7 @@
             // CAD SVG（调用后端 API）
             if (c.has_cad) {
                 loadCadPreviewSvg(c.case_id);
+                setupCadSvgZoom();
                 const ctx = document.getElementById("cadChart");
                 if (ctx) {
                     const layers = c.cad_indicators.layers || {};
@@ -699,6 +763,85 @@
         }
     }
 
+    // CAD 图形缩放 / 平移视图
+    // 让 CAD 图形充满固定高度的显示框，并提供 放大/缩小/适应/重置 与滚轮缩放、拖拽平移。
+    function setupCadSvgZoom() {
+        const viewport = document.getElementById("cadSvgViewport");
+        const stage = document.getElementById("cadSvgStage");
+        const label = document.getElementById("cadZoomLabel");
+        if (!viewport || !stage) return;
+
+        let zoom = 1, tx = 0, ty = 0;
+        const MIN_ZOOM = 0.2, MAX_ZOOM = 12;
+
+        const apply = () => {
+            stage.style.transform = `translate(${tx}px, ${ty}px) scale(${zoom})`;
+            if (label) label.textContent = Math.round(zoom * 100) + "%";
+            viewport.dataset.zoom = String(zoom);
+        };
+
+        // 以视口内某点 (cx, cy) 为锚点缩放，保持该点下的内容位置稳定
+        const zoomAt = (factor, cx, cy) => {
+            const rect = viewport.getBoundingClientRect();
+            const ox = cx != null ? cx : rect.width / 2;
+            const oy = cy != null ? cy : rect.height / 2;
+            const newZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom * factor));
+            const k = newZoom / zoom;
+            tx = ox - (ox - tx) * k;
+            ty = oy - (oy - ty) * k;
+            zoom = newZoom;
+            apply();
+        };
+
+        const fit = () => { zoom = 1; tx = 0; ty = 0; apply(); };
+
+        // 工具栏按钮
+        viewport.querySelectorAll("[data-zoom]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                const action = btn.dataset.zoom;
+                if (action === "in") zoomAt(1.25);
+                else if (action === "out") zoomAt(0.8);
+                else if (action === "fit") fit();
+                else if (action === "reset") { zoom = 1; tx = 0; ty = 0; apply(); }
+            });
+        });
+
+        // 滚轮缩放（无论是否按住 Ctrl/⌘ 都缩放，避免页面滚动）
+        viewport.addEventListener("wheel", (e) => {
+            e.preventDefault();
+            const rect = viewport.getBoundingClientRect();
+            zoomAt(e.deltaY < 0 ? 1.1 : 0.9, e.clientX - rect.left, e.clientY - rect.top);
+        }, { passive: false });
+
+        // 拖拽平移（指针捕获，避免污染 window 事件）
+        let dragging = false, startX = 0, startY = 0;
+        viewport.addEventListener("pointerdown", (e) => {
+            if (e.target.closest(".cad-zoom-controls")) return; // 点在按钮上不触发平移
+            if (e.button !== 0) return;
+            dragging = true;
+            startX = e.clientX - tx;
+            startY = e.clientY - ty;
+            viewport.classList.add("grabbing");
+            try { viewport.setPointerCapture(e.pointerId); } catch (_) {}
+        });
+        viewport.addEventListener("pointermove", (e) => {
+            if (!dragging) return;
+            tx = e.clientX - startX;
+            ty = e.clientY - startY;
+            apply();
+        });
+        const endDrag = (e) => {
+            if (!dragging) return;
+            dragging = false;
+            viewport.classList.remove("grabbing");
+            try { viewport.releasePointerCapture(e.pointerId); } catch (_) {}
+        };
+        viewport.addEventListener("pointerup", endDrag);
+        viewport.addEventListener("pointercancel", endDrag);
+
+        apply();
+    }
+
     // 滚动到图形预览区域（内部工具函数）
     function _scrollToPreview(target) {
         const modalBody = document.querySelector(".modal-body");
@@ -707,6 +850,94 @@
         const bodyRect = modalBody.getBoundingClientRect();
         const offset = targetRect.top - bodyRect.top + modalBody.scrollTop - 20;
         modalBody.scrollTo({ top: Math.max(0, offset), behavior: "smooth" });
+    }
+
+    // ===========================================================================
+    // 检索配置（用户自定义指标项与权重，系统仅给建议值）
+    // ===========================================================================
+
+    // 从后端拉取系统建议项并渲染面板
+    async function loadRetrieveConfig() {
+        try {
+            const res = await api("/retrieval/weights");
+            const d = res.data || {};
+            const dims = d.dim_indicators || [];
+            const inds = d.attribute_indicators || [];
+            const enabled = d.enabled_by_default || inds.map(i => i.key);
+            RET_CFG.dims = {};
+            dims.forEach(x => { RET_CFG.dims[x.key] = x.default_weight; });
+            RET_CFG.indicators = {};
+            inds.forEach(x => {
+                RET_CFG.indicators[x.key] = {
+                    label: x.label,
+                    enabled: enabled.includes(x.key),
+                    weight: x.default_weight,
+                    min: x.min,
+                    max: x.max,
+                };
+            });
+            renderIndicatorList();
+            renderDimList();
+        } catch (e) {
+            toast("加载检索配置失败: " + e.message, "error");
+        }
+    }
+
+    function renderIndicatorList() {
+        const el = document.getElementById("indicatorList");
+        if (!el) return;
+        el.innerHTML = Object.entries(RET_CFG.indicators).map(([key, v]) => `
+            <div class="indicator-row">
+                <label class="indicator-check">
+                    <input type="checkbox" data-ind="${key}" ${v.enabled ? "checked" : ""}>
+                    <span class="indicator-label">${v.label}</span>
+                </label>
+                <input type="number" class="indicator-weight" data-indw="${key}"
+                       value="${v.weight}" step="0.05" min="0" max="1">
+            </div>
+        `).join("");
+        el.querySelectorAll('input[type="checkbox"][data-ind]').forEach(cb => {
+            cb.addEventListener("change", () => {
+                RET_CFG.indicators[cb.dataset.ind].enabled = cb.checked;
+            });
+        });
+        el.querySelectorAll('input[data-indw]').forEach(inp => {
+            inp.addEventListener("input", () => {
+                const val = parseFloat(inp.value);
+                RET_CFG.indicators[inp.dataset.indw].weight = isNaN(val) ? 0 : val;
+            });
+        });
+    }
+
+    function renderDimList() {
+        const el = document.getElementById("dimList");
+        if (!el) return;
+        const labels = { attr: "属性相似度", bim: "BIM 构件构成", cad: "CAD 图层相似度" };
+        el.innerHTML = Object.keys(RET_CFG.dims).map(key => `
+            <div class="dim-row">
+                <span class="dim-label">${labels[key] || key}</span>
+                <input type="number" class="dim-weight" data-dim="${key}"
+                       value="${RET_CFG.dims[key]}" step="0.05" min="0" max="1">
+            </div>
+        `).join("");
+        el.querySelectorAll('input[data-dim]').forEach(inp => {
+            inp.addEventListener("input", () => {
+                const val = parseFloat(inp.value);
+                RET_CFG.dims[inp.dataset.dim] = isNaN(val) ? 0 : val;
+            });
+        });
+    }
+
+    // 构建请求 payload：仅包含用户勾选的指标及其权重
+    function buildRetrieveConfig() {
+        const indicator_weights = {};
+        Object.entries(RET_CFG.indicators).forEach(([key, v]) => {
+            if (v.enabled) indicator_weights[key] = v.weight;
+        });
+        return {
+            indicator_weights,
+            weights: { ...RET_CFG.dims },
+        };
     }
 
     // ===========================================================================
@@ -720,7 +951,7 @@
         try {
             const res = await api("/retrieval/by-case-id", {
                 method: "POST",
-                body: { case_id: caseId, top_k: 5 },
+                body: { case_id: caseId, top_k: 5, ...buildRetrieveConfig() },
             });
             renderResults(res);
         } catch (e) {
@@ -745,7 +976,7 @@
         try {
             const res = await api("/retrieval/by-manual", {
                 method: "POST",
-                body,
+                body: { ...body, ...buildRetrieveConfig() },
             });
             renderResults(res);
         } catch (e) {
@@ -775,6 +1006,7 @@
                     storeys: attr.storeys || 1,
                     building_count: attr.building_count || 1,
                     top_k: 5,
+                    ...buildRetrieveConfig(),
                 },
             });
             // 在结果前面展示上传案例信息
@@ -811,6 +1043,16 @@
         const mode = res.meta?.mode || "fallback";
         modeBadge.className = "mode-badge " + (mode === "cbrkit" ? "cbrkit" : "");
         modeBadge.textContent = mode === "cbrkit" ? "CBRkit" : "降级模式";
+        const cfgEl = document.getElementById("resultsConfig");
+        if (cfgEl) {
+            const iw = res.meta && res.meta.indicator_weights;
+            if (iw) {
+                const active = Object.keys(iw).filter(k => iw[k] > 0);
+                cfgEl.textContent = `指标 ${active.length} 项（已自定义）`;
+            } else {
+                cfgEl.textContent = "";
+            }
+        }
 
         const queryCase = queryCaseOverride || res.query_case;
         title.innerHTML = `Top-${res.results.length} 检索结果`;
@@ -856,18 +1098,44 @@
                     <div class="result-meta-item"><span class="result-meta-label">总建面</span><span class="result-meta-value">${fmt(attr.total_floor_area_m2, 0)}</span></div>
                     <div class="result-meta-item"><span class="result-meta-label">高度</span><span class="result-meta-value">${fmt(attr.height_m, 1)}m</span></div>
                 </div>`;
-            // 相似度明细（降级模式才有）
-            if (sim.attr && sim.bim && sim.cad) {
-                html += `<div class="result-meta" style="margin-top:6px;padding-top:6px;font-size:10px">
-                    <div class="result-meta-item"><span class="result-meta-label">attr</span><span class="result-meta-value">${(sim.attr.score * 100).toFixed(1)}% × ${sim.attr.weight}</span></div>
-                    <div class="result-meta-item"><span class="result-meta-label">bim</span><span class="result-meta-value">${(sim.bim.score * 100).toFixed(1)}% × ${sim.bim.weight}</span></div>
-                    <div class="result-meta-item"><span class="result-meta-label">cad</span><span class="result-meta-value">${(sim.cad.score * 100).toFixed(1)}% × ${sim.cad.weight}</span></div>
-                </div>`;
+            // 相似度明细（分维度条形可视化，含增强维度 geo/struct/space）
+            const detailHtml = renderSimilarityDetail(sim);
+            if (detailHtml) {
+                html += `<div class="sim-detail">${detailHtml}</div>`;
             }
             html += `</div>`;
         });
 
         container.innerHTML = html;
+    }
+
+    // 分维度相似度条形：仅渲染 active 的维度（attr/bim/cad 恒显，geo/struct/space 按需）
+    function renderSimilarityDetail(sim) {
+        if (!sim) return '';
+        const dims = [
+            { key: 'attr', label: '属性' },
+            { key: 'bim', label: 'BIM' },
+            { key: 'cad', label: 'CAD' },
+            { key: 'struct', label: '结构' },
+            { key: 'geo', label: '几何' },
+            { key: 'space', label: '空间' },
+        ];
+        const colorByKey = {
+            attr: 'var(--primary)', bim: '#8b5cf6', cad: '#f97316',
+            struct: '#0ea5e9', geo: '#22c55e', space: '#eab308',
+        };
+        const rows = dims.map(d => {
+            const v = sim[d.key];
+            if (!v || v.active === false) return '';
+            const score = (typeof v === 'number') ? v : (v.score || 0);
+            const pctVal = Math.round(score * 100);
+            return `<div class="sim-row">
+                <span class="sim-label">${d.label}</span>
+                <div class="sim-bar"><div class="sim-fill" style="width:${pctVal}%;background:${colorByKey[d.key]}"></div></div>
+                <span class="sim-pct">${pctVal}%</span>
+            </div>`;
+        }).filter(Boolean).join('');
+        return rows;
     }
 
     function renderABResults(res) {
@@ -1044,28 +1312,21 @@
             btn.addEventListener("click", async () => {
                 const sampleType = btn.dataset.sample;
                 const fileMap = {
-                    residential: "sample_archive_residential.pdf",
-                    commercial: "sample_archive_commercial.pdf",
-                    school: "sample_archive_school.pdf",
+                    residential: "sample_archive_residential.txt",
+                    commercial: "sample_archive_commercial.txt",
+                    school: "sample_archive_school.txt",
                 };
                 const filename = fileMap[sampleType];
                 if (!filename) return;
                 try {
-                    // 从后端下载示例档案
-                    const res = await fetch(`/api/ocr/archives/${filename}`);
+                    // 离线示例档案走 /api/ocr/samples 端点（无需真实 OCR 服务）
+                    const res = await fetch(`/api/ocr/samples/${filename}`);
                     if (!res.ok) {
-                        // 如果不在 archives 目录，尝试从 samples 目录获取
-                        const sampleRes = await fetch(`/static/../data/samples/${filename}`);
-                        if (!sampleRes.ok) {
-                            toast("示例档案下载失败", "error");
-                            return;
-                        }
-                        const blob = await sampleRes.blob();
-                        _archiveSelectedFile = new File([blob], filename, { type: "application/pdf" });
-                    } else {
-                        const blob = await res.blob();
-                        _archiveSelectedFile = new File([blob], filename, { type: "application/pdf" });
+                        toast("示例档案下载失败", "error");
+                        return;
                     }
+                    const blob = await res.blob();
+                    _archiveSelectedFile = new File([blob], filename, { type: "text/plain" });
                     _updateArchiveZoneDisplay();
                     toast(`已加载示例档案: ${filename}`, "success");
                 } catch (e) {
@@ -1246,6 +1507,81 @@
     }
 
     // ===========================================================================
+    // 地图视图懒加载 + 行政区筛选
+    // ===========================================================================
+
+    async function initMapViewIfNeeded() {
+        if (window.__mapInitialized) return;
+        window.__mapInitialized = true;
+        try {
+            const mod = await import('/static/map-view.js');
+            window.__mapModule = mod;
+            mod.activateMapView('mapContainer');
+            setupDistrictFilter();
+            setupPlotRatioFilter();
+        } catch (e) {
+            console.error('地图视图加载失败:', e);
+        }
+    }
+
+    // 行政区筛选下拉：动态填充选项并绑定到地图视图的 filterByDistrict
+    function setupDistrictFilter() {
+        const sel = document.getElementById('districtFilter');
+        if (!sel || sel.dataset.bound) return;
+        sel.dataset.bound = '1';
+        sel.addEventListener('change', () => {
+            if (window.__mapModule && window.__mapModule.filterByDistrict) {
+                window.__mapModule.filterByDistrict(sel.value);
+            }
+        });
+        let tries = 0;
+        const fill = () => {
+            if (window.__mapModule && window.__mapModule.getDistricts) {
+                const ds = window.__mapModule.getDistricts();
+                if (ds.length && sel.dataset.filled !== '1') {
+                    ds.forEach(d => {
+                        const o = document.createElement('option');
+                        o.value = d;
+                        o.textContent = d;
+                        sel.appendChild(o);
+                    });
+                    sel.dataset.filled = '1';
+                    return;
+                }
+            }
+            if (!sel.dataset.filled && tries < 8) {
+                tries++;
+                setTimeout(fill, 600);
+            }
+        };
+        fill();
+    }
+
+    // 容积率图例：可点击切换各区间的显示/隐藏（多选）
+    function setupPlotRatioFilter() {
+        const legend = document.getElementById('mapLegend');
+        if (!legend || legend.dataset.prBound) return;
+        legend.dataset.prBound = '1';
+        const swatches = Array.from(legend.querySelectorAll('.legend-swatch'));
+        const active = new Set(swatches.map(s => s.dataset.range));
+        swatches.forEach((sw) => {
+            sw.addEventListener('click', () => {
+                const key = sw.dataset.range;
+                if (active.has(key)) {
+                    active.delete(key);
+                    sw.classList.remove('legend-active');
+                    sw.classList.add('legend-inactive');
+                } else {
+                    active.add(key);
+                    sw.classList.add('legend-active');
+                    sw.classList.remove('legend-inactive');
+                }
+                if (window.__mapModule && window.__mapModule.setPlotRatioFilter) {
+                    window.__mapModule.setPlotRatioFilter(Array.from(active));
+                }
+            });
+        });
+    }
     // 路由
     // ===========================================================================
 
@@ -1263,6 +1599,12 @@
         } else if (path.startsWith("narrative")) {
             showView("narrative");
             initNarrative();
+        } else if (path.startsWith("map")) {
+            showView("map");
+            initMapViewIfNeeded();
+            if (window.__mapModule && window.__mapModule.resizeMap) {
+                window.__mapModule.resizeMap();
+            }
         } else if (path.startsWith("about")) {
             showView("about");
         } else {
@@ -1300,6 +1642,13 @@
         document.getElementById("retrieveByManualBtn").addEventListener("click", retrieveByManual);
         document.getElementById("retrieveByUploadBtn").addEventListener("click", retrieveByUpload);
         document.getElementById("abCompareBtn").addEventListener("click", abCompare);
+        document.getElementById("resetConfigBtn").addEventListener("click", () => {
+            loadRetrieveConfig();
+            toast("已恢复系统建议值", "success");
+        });
+
+        // 加载 CBR 检索配置（系统建议项，用户可自行调整）
+        loadRetrieveConfig();
 
         // 关闭模态框
         document.getElementById("modalClose").addEventListener("click", () => {
@@ -1329,6 +1678,7 @@
         await loadCases();
         initOverview3dToggle();
         handleRoute();
+
     });
 
 })();

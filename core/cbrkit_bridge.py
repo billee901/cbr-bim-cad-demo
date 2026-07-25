@@ -1,27 +1,27 @@
 # core/cbrkit_bridge.py
 """
-CBRkit 桥接层 — 闭包适配器 + 子进程调用 + 降级检索.
+CBRkit 桥接层 — 直接 import + 降级检索.
 
-设计要点（复用 cbr-gis-demo 验证模式）:
+架构变更（2026-07-22）：
+    CBRkit + ifcopenshell 已封装进项目 .venv（Python 3.14），不再需要子进程桥接。
+    所有依赖统一在项目 venv 内，不与其他项目混用。
+    retrieve_with_cbrkit() 直接 import cbrkit 并调用 1.5.3 API。
+
+设计要点:
     - 闭包捕获查询案例，绕过 CBRkit 函数式 API 的 (x, y) -> float 约束
-    - Python 3.9 主项目通过 subprocess 调用 Python 3.14 中的 CBRkit
     - CBRkit 不可用时降级为纯 Python similarity.py（相同权重公式）
+    - 正常模式下 CBRkit + ifcopenshell 均在 venv 内可用
 
-三层架构:
-    Layer 1: 适配器层（闭包包装 BIM/CAD/attr 相似度函数）
-    Layer 2: 子进程桥接（执行 CBRkit 检索脚本，JSON 序列化）
-    Layer 3: 降级检索（CBRkit 不可用时启用）
+两层架构:
+    Layer 1: CBRkit 直接调用（attribute_value + numbers.linear 检索）
+    Layer 2: 降级检索（CBRkit 不可用时启用，纯 Python 实现）
 """
 
 from __future__ import annotations
 
-import json
 import logging
-import os
-import subprocess
-import sys
-from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+from importlib.metadata import version as _pkg_version
 
 from .similarity import (
     DEFAULT_WEIGHTS,
@@ -34,94 +34,30 @@ from .similarity import (
 
 logger = logging.getLogger(__name__)
 
-# CBRkit Python 包装器路径（与昨天 GIS Demo 一致）
-_SCRIPT_DIR = Path(__file__).resolve().parent.parent / "scripts"
-_CBRRKIT_WRAPPER = _SCRIPT_DIR / "cbrkit_python.sh"
-
-# 子进程超时（秒）
-_CBRRKIT_TIMEOUT = 30
-
 
 # ---------------------------------------------------------------------------
 # 健康检查
 # ---------------------------------------------------------------------------
 
 def check_cbrkit_available() -> bool:
-    """检测 CBRkit 是否可用（Python 3.13+ 环境）.
-
-    检测顺序:
-        1. 直接 import cbrkit（如果主环境已是 3.13+）
-        2. 通过 cbrkit_python.sh 子进程尝试 import
-    """
-    # 1. 直接尝试
+    """检测 CBRkit 是否可用（项目 .venv 内直接 import）."""
     try:
-        import cbrkit  # type: ignore
+        import cbrkit  # noqa: F401
         return True
     except ImportError:
-        pass
-
-    # 2. 子进程尝试
-    if not _CBRRKIT_WRAPPER.exists():
         return False
+
+
+def get_cbrkit_version() -> Optional[str]:
+    """获取 CBRkit 版本号."""
     try:
-        result = subprocess.run(
-            [str(_CBRRKIT_WRAPPER), "-c", "import cbrkit; print('ok')"],
-            capture_output=True, text=True, timeout=5,
-        )
-        return result.returncode == 0 and "ok" in result.stdout
+        return _pkg_version("cbrkit")
     except Exception:
-        return False
+        return None
 
 
 # ---------------------------------------------------------------------------
-# Layer 1: 闭包适配器
-# ---------------------------------------------------------------------------
-
-def make_attr_similarity_func(new_case: Dict[str, Any]):
-    """属性相似度闭包.
-
-    CBRkit 调用时签名: f(x, y) -> float
-    new_case 通过闭包捕获.
-    """
-
-    def attr_sim(x: Dict[str, Any], y: Dict[str, Any]) -> float:
-        score, _ = attribute_similarity(
-            new_case.get("attribute_value") or {},
-            y or {},
-        )
-        return score
-
-    return attr_sim
-
-
-def make_bim_similarity_func(new_case: Dict[str, Any]):
-    """BIM 相似度闭包."""
-
-    def bim_sim(x: Any, y: Any) -> float:
-        score, _ = bim_similarity(
-            new_case.get("bim_elements"),
-            y,
-        )
-        return score
-
-    return bim_sim
-
-
-def make_cad_similarity_func(new_case: Dict[str, Any]):
-    """CAD 相似度闭包."""
-
-    def cad_sim(x: Any, y: Any) -> float:
-        score, _ = cad_similarity(
-            new_case.get("cad_indicators"),
-            y,
-        )
-        return score
-
-    return cad_sim
-
-
-# ---------------------------------------------------------------------------
-# Layer 2: 子进程桥接 — 调用 Python 3.14 中的 CBRkit
+# Layer 1: CBRkit 直接调用（正常模式）
 # ---------------------------------------------------------------------------
 
 def retrieve_with_cbrkit(
@@ -129,8 +65,20 @@ def retrieve_with_cbrkit(
     casebase: List[Dict[str, Any]],
     top_k: int = 5,
     weights: Optional[Dict[str, float]] = None,
+    indicator_weights: Optional[Dict[str, float]] = None,
 ) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
-    """通过子进程调用 CBRkit 检索.
+    """通过 CBRkit 直接调用检索（正常模式）.
+
+    使用 CBRkit 1.5.3 API:
+        - cbrkit.retrieval.build() 构建检索器
+        - cbrkit.sim.attribute_value() 属性相似度
+        - cbrkit.sim.numbers.linear() 数值线性相似度
+        - cbrkit.retrieval.apply_query() 执行检索
+
+    三维度组合（与降级模式一致，确保结果可比）:
+        - attr: CBRkit attribute_value 检索（7 个数值字段）
+        - bim:  Python 余弦相似度（BIM 构件构成）
+        - cad:  Python Jaccard 相似度（CAD 图层）
 
     Args:
         new_case: 查询案例（统一展平后的字典）
@@ -143,119 +91,113 @@ def retrieve_with_cbrkit(
         ranked_results: [{case_id, score, source, ...}, ...]
         meta: {mode, cbrkit_version, weights, ...}
     """
+    import cbrkit
+    from .similarity import _NORMALIZE_RANGES
+
     weights = weights or DEFAULT_WEIGHTS
 
-    # 准备子进程输入
-    payload = {
-        "new_case": new_case,
-        "casebase": casebase,
-        "top_k": top_k,
-        "weights": weights,
-    }
+    # 属性相似度：用户自定义了指标/权重时改用 Python 计算以尊重配置；
+    # 否则用 CBRkit 原生 attribute_value 检索（默认 7 字段）。
+    attr_scores: Dict[str, float] = {}
+    if indicator_weights is None:
+        # 1. 构建属性相似度函数（每个字段用 numbers.linear，max=归一化范围）
+        attr_sim_funcs = {}
+        for field, (vmin, vmax) in _NORMALIZE_RANGES.items():
+            attr_sim_funcs[field] = cbrkit.sim.numbers.linear(
+                max=vmax - vmin, min=0.0
+            )
 
-    # 调用 CBRkit 子进程脚本
-    script = _build_cbrkit_script()
-    try:
-        result = subprocess.run(
-            [str(_CBRRKIT_WRAPPER), "-c", script],
-            input=json.dumps(payload),
-            capture_output=True, text=True, timeout=_CBRRKIT_TIMEOUT,
-            cwd=str(_SCRIPT_DIR.parent),
-        )
-    except subprocess.TimeoutExpired:
-        raise RuntimeError("CBRkit retrieval timed out")
-    except FileNotFoundError:
-        raise RuntimeError(f"cbrkit_python.sh not found: {_CBRRKIT_WRAPPER}")
-
-    if result.returncode != 0:
-        raise RuntimeError(
-            f"CBRkit subprocess failed: {result.stderr[:500]}"
+        # 2. 构建检索器
+        retriever = cbrkit.retrieval.build(
+            cbrkit.sim.attribute_value(
+                attributes=attr_sim_funcs,
+                aggregator=cbrkit.sim.aggregator(pooling="mean"),
+                default=0.5,  # 缺失字段返回中性值
+            )
         )
 
-    output = json.loads(result.stdout)
-    if not output.get("success"):
-        raise RuntimeError(
-            f"CBRkit returned error: {output.get('error', 'unknown')}"
+        # 3. 转换案例库为 CBRkit 格式（dict: case_id -> attribute_value）
+        cbrkit_casebase: Dict[str, Dict[str, Any]] = {}
+        for case in casebase:
+            av = case.get("attribute_value") or {}
+            cbrkit_casebase[case["case_id"]] = dict(av)
+
+        query_av = dict(new_case.get("attribute_value") or {})
+
+        # 4. 执行 CBRkit 检索
+        result = cbrkit.retrieval.apply_query(
+            casebase=cbrkit_casebase,
+            query=query_av,
+            retrievers=retriever,
         )
 
-    return output["results"], output["meta"]
+        # 5. 提取 CBRkit 属性相似度排名
+        for step in result.steps:
+            for _q_name, q_result in step.queries.items():
+                for case_id, sim_obj in q_result.similarities.items():
+                    score = sim_obj.value if hasattr(sim_obj, "value") else float(sim_obj)
+                    attr_scores[case_id] = float(score)
+    else:
+        # 用户自定义指标/权重：直接由 Python 计算属性相似度（尊重勾选与权重）
+        for cand in casebase:
+            s, _ = attribute_similarity(
+                new_case.get("attribute_value") or {},
+                cand.get("attribute_value") or {},
+                indicator_weights,
+            )
+            attr_scores[cand["case_id"]] = s
 
-
-def _build_cbrkit_script() -> str:
-    """构建 CBRkit 子进程执行脚本（字符串形式）"""
-    return '''
-import json, sys
-try:
-    import cbrkit
-    from cbrkit.retrieval import linear
-    from cbrkit.sim import attribute_value, global_sim
-    CBRRKIT_VERSION = cbrkit.__version__
-except ImportError as e:
-    print(json.dumps({"success": False, "error": f"cbrkit import failed: {e}"}))
-    sys.exit(0)
-
-payload = json.loads(sys.stdin.read())
-new_case = payload["new_case"]
-casebase = payload["casebase"]
-top_k = payload["top_k"]
-weights = payload["weights"]
-
-# 展平案例库为 CBRkit attribute_value 字典
-def to_attr_value(case):
-    av = dict(case.get("attribute_value") or {})
-    # 添加 BIM/CAD 复合字段（闭包函数会读取这些）
-    if case.get("bim_elements"):
-        av["__bim__"] = case["bim_elements"]
-    if case.get("cad_indicators"):
-        av["__cad__"] = case["cad_indicators"]
-    return av
-
-cbrkit_casebase = [
-    {"case_id": c["case_id"], "attribute_value": to_attr_value(c)}
-    for c in casebase
-]
-
-new_attr = to_attr_value(new_case)
-
-# 使用 attribute_value.linear 作为简单实现（Demo 级别，不调用复杂适配器）
-# 生产场景会注册 gis_similarity_func/cad_similarity_func 等自定义函数
-attr_funcs = {
-    k: attribute_value.linear()
-    for k in new_attr.keys()
-    if not k.startswith("__")
-}
-retriever = global_sim(attr_funcs, weights=weights.get("attr", 1.0))
-
-try:
-    result = linear(
-        casebase=cbrkit_casebase,
-        query=new_attr,
-        global_sim_func=retriever,
-        top_k=top_k,
-    )
+    # 6. 组合三维度（attr from CBRkit + bim/cad from Python）
     ranked = []
-    for r in result:
-        case_id = r.get("case_id") if isinstance(r, dict) else getattr(r, "case_id", "")
-        score = r.get("score", 0.0) if isinstance(r, dict) else getattr(r, "score", 0.0)
-        # 找到原案例（保留来源/明细）
-        original = next((c for c in casebase if c["case_id"] == case_id), {})
+    for cand in casebase:
+        if cand.get("case_id") == new_case.get("case_id"):
+            continue  # 不检索自己
+
+        case_id = cand["case_id"]
+        attr_score = attr_scores.get(case_id, 0.5)
+
+        bim_score, bim_detail = bim_similarity(
+            new_case.get("bim_elements"),
+            cand.get("bim_elements"),
+        )
+        cad_score, cad_detail = cad_similarity(
+            new_case.get("cad_indicators"),
+            cand.get("cad_indicators"),
+        )
+
+        total = (
+            weights["attr"] * attr_score
+            + weights["bim"] * bim_score
+            + weights["cad"] * cad_score
+        )
+
         ranked.append({
-            **original,
-            "score": float(score),
-            "case_id": case_id,
+            **cand,
+            "score": round(total, 6),
+            "similarity_detail": {
+                "attr": {"score": round(attr_score, 6), "weight": weights["attr"]},
+                "bim": {"score": round(bim_score, 6), "weight": weights["bim"], "detail": bim_detail},
+                "cad": {"score": round(cad_score, 6), "weight": weights["cad"], "detail": cad_detail},
+                "total": round(total, 6),
+                "mode": "cbrkit",
+            },
         })
-    print(json.dumps({
-        "success": True,
-        "results": ranked,
-        "meta": {"mode": "cbrkit", "cbrkit_version": CBRRKIT_VERSION, "weights": weights}
-    }, ensure_ascii=False, default=str))
-except Exception as e:
-    print(json.dumps({"success": False, "error": f"cbrkit retrieval failed: {e}"}))
-'''
+
+    ranked.sort(key=lambda x: x.get("score", 0.0), reverse=True)
+    top = ranked[:top_k]
+
+    meta = {
+        "mode": "cbrkit",
+        "cbrkit_version": get_cbrkit_version(),
+        "weights": weights,
+        "indicator_weights": indicator_weights,
+        "total_candidates": len(casebase),
+    }
+    return top, meta
 
 
 # ---------------------------------------------------------------------------
-# Layer 3: 降级检索 — 纯 Python 实现
+# Layer 2: 降级检索 — 纯 Python 实现
 # ---------------------------------------------------------------------------
 
 def retrieve_with_fallback(
@@ -263,6 +205,7 @@ def retrieve_with_fallback(
     casebase: List[Dict[str, Any]],
     top_k: int = 5,
     weights: Optional[Dict[str, float]] = None,
+    indicator_weights: Optional[Dict[str, float]] = None,
 ) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
     """降级检索：纯 Python 实现相同权重公式.
 
@@ -274,7 +217,7 @@ def retrieve_with_fallback(
     for cand in casebase:
         if cand.get("case_id") == new_case.get("case_id"):
             continue  # 不检索自己
-        score, detail = compute_combined_similarity(new_case, cand, weights)
+        score, detail = compute_combined_similarity(new_case, cand, weights, indicator_weights)
         ranked.append({
             **cand,
             "score": score,
@@ -288,6 +231,7 @@ def retrieve_with_fallback(
         "mode": "fallback",
         "cbrkit_version": None,
         "weights": weights,
+        "indicator_weights": indicator_weights,
         "total_candidates": len(casebase),
     }
     return top, meta
@@ -303,6 +247,7 @@ def retrieve(
     top_k: int = 5,
     weights: Optional[Dict[str, float]] = None,
     force_fallback: bool = False,
+    indicator_weights: Optional[Dict[str, float]] = None,
 ) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
     """统一检索入口 — 自动选择 CBRkit 或降级模式.
 
@@ -317,18 +262,18 @@ def retrieve(
         (ranked_results, meta)
     """
     if force_fallback:
-        return retrieve_with_fallback(new_case, casebase, top_k, weights)
+        return retrieve_with_fallback(new_case, casebase, top_k, weights, indicator_weights)
 
     if check_cbrkit_available():
         try:
-            return retrieve_with_cbrkit(new_case, casebase, top_k, weights)
+            return retrieve_with_cbrkit(new_case, casebase, top_k, weights, indicator_weights)
         except Exception as e:
             logger.warning(f"CBRkit retrieval failed, falling back: {e}")
-            results, meta = retrieve_with_fallback(new_case, casebase, top_k, weights)
+            results, meta = retrieve_with_fallback(new_case, casebase, top_k, weights, indicator_weights)
             meta["fallback_reason"] = str(e)
             return results, meta
 
-    return retrieve_with_fallback(new_case, casebase, top_k, weights)
+    return retrieve_with_fallback(new_case, casebase, top_k, weights, indicator_weights)
 
 
 # ---------------------------------------------------------------------------

@@ -146,9 +146,12 @@ def unify_cad_result(
             "raw_indicators": ind,
             "layers": result.layers,
             "building_outlines_count": len(result.building_outlines_wkt),
-            "site_boundary": "yes" if result.site_boundary_wkt else "no",
+            "building_outlines_wkt": result.building_outlines_wkt,
+            "site_boundary": result.site_boundary_wkt or "no",
             "data_completeness": result.data_completeness,
             "tarch_version": result.tarch_version,
+            "crs": result.crs or "guangzhou",
+            "crs_confidence": result.crs_confidence,
         },
         "meta": {
             "dxf_version": result.dxf_version,

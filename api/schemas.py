@@ -45,6 +45,7 @@ class RetrieveByCaseIdRequest(BaseModel):
     top_k: int = 5
     force_fallback: bool = False
     weights: Optional[Dict[str, float]] = None
+    indicator_weights: Optional[Dict[str, float]] = None
 
 
 class RetrieveByManualRequest(BaseModel):
@@ -58,6 +59,14 @@ class RetrieveByManualRequest(BaseModel):
     building_count: int = Field(..., ge=1, le=100)
     top_k: int = 5
     force_fallback: bool = False
+    weights: Optional[Dict[str, float]] = None
+    indicator_weights: Optional[Dict[str, float]] = None
+
+
+class RetrieveConfigResponse(BaseModel):
+    """GET /weights 返回的系统建议项（用户可自行调整）"""
+    status: str = "ok"
+    data: Dict[str, Any]
 
 
 class RetrievalResult(BaseModel):

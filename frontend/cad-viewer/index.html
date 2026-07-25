@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CBR CAD 图形预览 — CAD-Viewer</title>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      html {
+        height: 100%;
+      }
+
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        background: #111827;
+        color: #e5e7eb;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+      }
+
+      .app-shell {
+        display: flex;
+        width: 100%;
+        height: 100%;
+        max-width: 100%;
+        min-height: 0;
+        overflow: hidden;
+      }
+
+      .file-sidebar-column {
+        flex: 0 0 auto;
+        display: flex;
+        flex-direction: row;
+        min-width: 0;
+        width: 180px;
+      }
+
+      .file-sidebar-column.is-hidden {
+        display: none;
+      }
+
+      .file-sidebar {
+        flex: 1 1 auto;
+        min-width: 0;
+        background: #0f172a;
+        border-right: none;
+        padding: 1rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.8rem;
+        overflow: auto;
+      }
+
+      .file-sidebar-resize-handle {
+        flex: 0 0 6px;
+        width: 6px;
+        cursor: ew-resize;
+        background: transparent;
+        touch-action: none;
+        border-right: 1px solid #1f2937;
+      }
+
+      .file-sidebar-resize-handle:hover,
+      .file-sidebar-resize-handle:active {
+        background: #374151;
+      }
+
+      .file-sidebar-toggle {
+        display: none;
+      }
+
+      .sidebar-title {
+        font-size: 0.95rem;
+        font-weight: 600;
+        color: #93c5fd;
+      }
+
+      .sidebar-help {
+        font-size: 0.82rem;
+        color: #9ca3af;
+        line-height: 1.4;
+        margin-bottom: 0.75rem;
+      }
+
+      .file-list {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+      }
+
+      .file-list-item {
+        width: 100%;
+        border: 1px solid #374151;
+        border-radius: 8px;
+        background: #1f2937;
+        color: #e5e7eb;
+        text-align: left;
+        padding: 0.65rem 0.7rem;
+        font-size: 0.88rem;
+        cursor: pointer;
+        transition: background 0.2s ease, border-color 0.2s ease;
+      }
+
+      .file-list-item:hover {
+        background: #273447;
+        border-color: #60a5fa;
+      }
+
+      .file-list-item.active {
+        border-color: #60a5fa;
+        background: #1d4f91;
+      }
+
+      .viewer-pane {
+        position: relative;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        min-height: 0;
+        overflow: hidden;
+        background: #111827;
+      }
+
+      .dev-toolbar {
+        flex: 0 0 auto;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.45rem 0.65rem;
+        border-bottom: 1px solid #374151;
+        background: #1f2937;
+      }
+
+      .dev-toolbar.is-disabled {
+        opacity: 0.55;
+      }
+
+      .dev-toolbar.is-disabled .dev-toolbar-primary {
+        opacity: 1;
+      }
+
+      .dev-toolbar button {
+        border: 1px solid #4b5563;
+        border-radius: 6px;
+        background: #111827;
+        color: #e5e7eb;
+        font-size: 0.82rem;
+        padding: 0.35rem 0.65rem;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+
+      .dev-toolbar button:hover:not(:disabled) {
+        border-color: #60a5fa;
+        background: #1d4f91;
+      }
+
+      .dev-toolbar button.is-active {
+        border-color: #60a5fa;
+        background: #2563eb;
+        color: #ffffff;
+      }
+
+      .dev-toolbar button:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+      }
+
+      .dev-toolbar-menu-wrap {
+        position: relative;
+        display: inline-flex;
+      }
+
+      .dev-toolbar-menu {
+        position: absolute;
+        z-index: 120;
+        top: calc(100% + 4px);
+        left: 0;
+        min-width: 220px;
+        padding: 0.5rem;
+        border: 1px solid #4b5563;
+        border-radius: 8px;
+        background: #111827;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      }
+
+      .dev-toolbar-menu[hidden] {
+        display: none;
+      }
+
+      .dev-toolbar-menu-section + .dev-toolbar-menu-section {
+        margin-top: 0.55rem;
+        padding-top: 0.55rem;
+        border-top: 1px solid #374151;
+      }
+
+      .dev-toolbar-menu-label {
+        display: block;
+        margin-bottom: 0.35rem;
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: #9ca3af;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+      }
+
+      .dev-toolbar-menu-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.35rem;
+      }
+
+      .dev-toolbar-menu-actions button.is-selected {
+        border-color: #60a5fa;
+        background: #2563eb;
+        color: #ffffff;
+      }
+
+      .dev-toolbar-menu-toggle {
+        width: 100%;
+      }
+
+      .dev-toolbar-menu-field {
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+      }
+
+      .dev-toolbar-menu-field input[type='number'] {
+        border: 1px solid #4b5563;
+        border-radius: 6px;
+        background: #111827;
+        color: #e5e7eb;
+        font-size: 0.82rem;
+        padding: 0.35rem 0.5rem;
+        width: 100%;
+      }
+
+      .dev-toolbar-menu-field input[type='number']:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+      }
+
+      .dev-toolbar-menu-field select {
+        border: 1px solid #4b5563;
+        border-radius: 6px;
+        background: #111827;
+        color: #e5e7eb;
+        font-size: 0.82rem;
+        padding: 0.35rem 0.5rem;
+        width: 100%;
+        cursor: pointer;
+      }
+
+      .dev-toolbar-menu-field select:hover:not(:disabled) {
+        border-color: #60a5fa;
+      }
+
+      .dev-toolbar-menu-field select:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+      }
+
+      .dev-toolbar-menu-check {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-size: 0.82rem;
+        color: #e5e7eb;
+        cursor: pointer;
+        user-select: none;
+      }
+
+      .dev-toolbar-menu-check input[type='checkbox'] {
+        width: 1rem;
+        height: 1rem;
+        accent-color: #2563eb;
+        cursor: pointer;
+      }
+
+      .dev-toolbar-menu-check input[type='checkbox']:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+      }
+
+      .demo-dock-tab-panel {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        padding: 12px;
+        font-size: 12px;
+        color: var(--ml-ui-text, #e5e7eb);
+      }
+
+      .demo-dock-tab-header {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+      }
+
+      .demo-dock-tab-title {
+        margin: 0;
+        font-size: 0.95rem;
+        font-weight: 600;
+        color: var(--ml-ui-text, #f3f4f6);
+      }
+
+      .demo-dock-tab-description {
+        margin: 0;
+        color: var(--ml-ui-text-muted, #9ca3af);
+        line-height: 1.45;
+      }
+
+      .demo-dock-tab-field {
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+      }
+
+      .demo-dock-tab-field-inline {
+        flex-direction: row;
+        align-items: center;
+        gap: 0.5rem;
+      }
+
+      .demo-dock-tab-label {
+        font-size: 0.78rem;
+        font-weight: 500;
+        color: var(--ml-ui-text-muted, #9ca3af);
+      }
+
+      .demo-dock-tab-control {
+        border: 1px solid var(--ml-ui-border, #4b5563);
+        border-radius: 6px;
+        background: var(--ml-ui-bg, #111827);
+        color: var(--ml-ui-text, #e5e7eb);
+        font: inherit;
+        padding: 0.4rem 0.55rem;
+      }
+
+      .demo-dock-tab-control[type='checkbox'] {
+        width: 1rem;
+        height: 1rem;
+        padding: 0;
+      }
+
+      .demo-dock-tab-control[type='range'] {
+        padding: 0;
+        border: none;
+        background: transparent;
+      }
+
+      .demo-dock-tab-field:has(input[type='range']) {
+        position: relative;
+      }
+
+      .demo-dock-tab-range-value {
+        position: absolute;
+        right: 0;
+        top: 0;
+        font-size: 0.75rem;
+        color: var(--ml-ui-text-muted, #9ca3af);
+      }
+
+      .demo-dock-tab-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+
+      .demo-dock-tab-btn {
+        border: 1px solid var(--ml-ui-border, #4b5563);
+        border-radius: 6px;
+        background: var(--ml-ui-bg, #111827);
+        color: var(--ml-ui-text, #e5e7eb);
+        font-size: 0.82rem;
+        padding: 0.35rem 0.75rem;
+        cursor: pointer;
+      }
+
+      .demo-dock-tab-btn:hover {
+        border-color: var(--ml-ui-accent, #60a5fa);
+      }
+
+      .demo-dock-tab-btn-primary {
+        border-color: var(--ml-ui-accent, #2563eb);
+        background: var(--ml-ui-accent, #2563eb);
+        color: #ffffff;
+      }
+
+      .demo-dock-tab-btn-primary:hover {
+        filter: brightness(1.08);
+      }
+
+      .demo-dock-tab-status {
+        padding: 0.55rem 0.65rem;
+        border-radius: 6px;
+        border: 1px solid var(--ml-ui-border, #374151);
+        background: #1f2937;
+        color: var(--ml-ui-text-muted, #9ca3af);
+        line-height: 1.45;
+        word-break: break-word;
+      }
+
+      .viewer-canvas-area {
+        position: relative;
+        flex: 1;
+        min-height: 0;
+        min-width: 0;
+        overflow: hidden;
+      }
+
+      #cad-container {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+      }
+
+      #cad-container canvas {
+        display: block;
+        max-width: 100%;
+        max-height: 100%;
+      }
+
+      .empty-state {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 20;
+        pointer-events: none;
+      }
+
+      .empty-state.hidden {
+        display: none;
+      }
+
+      .open-main-button {
+        pointer-events: auto;
+        border: 1px solid #60a5fa;
+        background: #2563eb;
+        color: #ffffff;
+        border-radius: 10px;
+        padding: 0.7rem 1.2rem;
+        font-size: 0.95rem;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      .open-main-button:hover {
+        background: #1d4ed8;
+      }
+
+      #fileInputElement {
+        display: none;
+      }
+    </style>
+    <script type="module" crossorigin src="./assets/main-o8MeTXFp.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/cad-agent-plugin-DB4eb5e6.css">
+  </head>
+  <body>
+    <div class="app-shell">
+      <div class="file-sidebar-column" id="fileSidebarColumn">
+      <aside class="file-sidebar" id="fileSidebar">
+        <h2 class="sidebar-title sidebar-title-desktop">案例 DWG 文件</h2>
+        <button
+          type="button"
+          class="file-sidebar-toggle"
+          id="fileSidebarToggle"
+          aria-expanded="false"
+          aria-controls="fileSidebarBody"
+        >
+          <span class="file-sidebar-toggle-label">
+            <span class="sidebar-title">Predefined Files</span>
+            <span class="file-sidebar-toggle-subtitle" id="fileSidebarSubtitle">
+              Tap to browse sample files
+            </span>
+          </span>
+          <span class="file-sidebar-chevron" aria-hidden="true">&#x25BC;</span>
+        </button>
+        <div class="file-sidebar-body" id="fileSidebarBody">
+          <p class="sidebar-help">选择案例后单击加载，或通过 URL 参数 ?case_id=xxx 直接打开。</p>
+          <div class="file-list" id="predefinedFileList">
+          </div>
+          <div id="dwgListLoading" style="font-size:0.85rem;color:#9ca3af;padding:0.5rem 0;">加载案例列表中...</div>
+        </div>
+      </aside>
+      <div
+        class="file-sidebar-resize-handle"
+        id="fileSidebarResizeHandle"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize predefined files panel"
+        tabindex="-1"
+      ></div>
+      </div>
+
+      <main class="viewer-pane" id="viewerPane">
+        <div class="dev-toolbar is-disabled" id="devToolbar" role="toolbar" aria-label="Viewer demo controls">
+          <button type="button" id="devNewButton" class="dev-toolbar-primary" aria-label="New drawing">
+            New
+          </button>
+          <div class="dev-toolbar-menu-wrap">
+            <button type="button" id="devDockButton" disabled aria-haspopup="menu" aria-expanded="false">
+              Dock
+            </button>
+            <div id="devDockMenu" class="dev-toolbar-menu" hidden role="menu" aria-label="Dock panel controls">
+              <div class="dev-toolbar-menu-section">
+                <button type="button" id="devDockOpenToggle" class="dev-toolbar-menu-toggle" role="menuitem">
+                  Open Dock
+                </button>
+              </div>
+              <div class="dev-toolbar-menu-section">
+                <button type="button" id="devDockAddTab" class="dev-toolbar-menu-toggle" role="menuitem">
+                  Add Dock Tab
+                </button>
+              </div>
+              <div class="dev-toolbar-menu-section">
+                <label class="dev-toolbar-menu-field" for="devDockSizeInput">
+                  <span class="dev-toolbar-menu-label" id="devDockSizeLabel">Width (px)</span>
+                  <input
+                    type="number"
+                    id="devDockSizeInput"
+                    min="120"
+                    max="9999"
+                    step="1"
+                    value="280"
+                    disabled
+                  />
+                </label>
+              </div>
+            </div>
+          </div>
+          <div class="dev-toolbar-menu-wrap">
+            <button type="button" id="devViewerToolbarButton" disabled aria-haspopup="menu" aria-expanded="false">
+              Toolbar
+            </button>
+            <div id="devViewerToolbarMenu" class="dev-toolbar-menu" hidden role="menu" aria-label="Toolbar controls">
+              <div class="dev-toolbar-menu-section">
+                <label class="dev-toolbar-menu-field" for="devToolbarLayoutSelect">
+                  <span class="dev-toolbar-menu-label">Items layout</span>
+                  <select id="devToolbarLayoutSelect" disabled aria-label="Toolbar items layout">
+                    <option value="default">Built-in default</option>
+                  </select>
+                </label>
+              </div>
+              <div class="dev-toolbar-menu-section">
+                <span class="dev-toolbar-menu-label">Position</span>
+                <div class="dev-toolbar-menu-actions" role="group" aria-label="Toolbar position">
+                  <button type="button" data-viewer-toolbar-placement="top" role="menuitem">Top</button>
+                  <button type="button" data-viewer-toolbar-placement="bottom" role="menuitem">Bottom</button>
+                  <button type="button" data-viewer-toolbar-placement="left" role="menuitem">Left</button>
+                  <button type="button" data-viewer-toolbar-placement="right" role="menuitem">Right</button>
+                </div>
+              </div>
+              <div class="dev-toolbar-menu-section">
+                <label class="dev-toolbar-menu-field" for="devViewerToolbarEdgeOffset">
+                  <span class="dev-toolbar-menu-label">Edge inset (px)</span>
+                  <input
+                    type="number"
+                    id="devViewerToolbarEdgeOffset"
+                    min="0"
+                    max="128"
+                    step="1"
+                    value="8"
+                    disabled
+                  />
+                </label>
+              </div>
+              <div class="dev-toolbar-menu-section">
+                <button type="button" id="devViewerToolbarVisibilityToggle" class="dev-toolbar-menu-toggle" role="menuitem">
+                  Hide Toolbar
+                </button>
+              </div>
+              <div class="dev-toolbar-menu-section">
+                <button type="button" id="devViewerToolbarCollapseToggle" class="dev-toolbar-menu-toggle" role="menuitem">
+                  Collapse Toolbar
+                </button>
+              </div>
+            </div>
+          </div>
+          <div class="dev-toolbar-menu-wrap">
+            <button type="button" id="devDisplayButton" disabled aria-haspopup="menu" aria-expanded="false">
+              Display
+            </button>
+            <div id="devDisplayMenu" class="dev-toolbar-menu" hidden role="menu" aria-label="Display controls">
+              <div class="dev-toolbar-menu-section">
+                <label class="dev-toolbar-menu-check" for="devDisplayLineWeight">
+                  <input type="checkbox" id="devDisplayLineWeight" disabled />
+                  <span>Line weight</span>
+                </label>
+              </div>
+              <div class="dev-toolbar-menu-section">
+                <label class="dev-toolbar-menu-check" for="devDisplayCommandLine">
+                  <input type="checkbox" id="devDisplayCommandLine" disabled />
+                  <span>Command line</span>
+                </label>
+              </div>
+              <div class="dev-toolbar-menu-section">
+                <label class="dev-toolbar-menu-check" for="devDisplaySidebar">
+                  <input type="checkbox" id="devDisplaySidebar" disabled />
+                  <span>Sidebar</span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+        <section class="viewer-canvas-area">
+          <div class="empty-state" id="emptyState">
+            <button type="button" class="open-main-button" id="centerOpenButton">Open File</button>
+          </div>
+          <input type="file" id="fileInputElement" accept=".dxf,.dwg" />
+          <div id="cad-container"></div>
+        </section>
+      </main>
+    </div>
+    <script>
+    // CBR 集成：加载案例 DWG 列表 + URL 参数自动加载
+    (async function() {
+      // ---- 1. 从后端加载案例列表 ----
+      try {
+        const resp = await fetch('/api/cad/dwg-list');
+        const data = await resp.json();
+        const listEl = document.getElementById('predefinedFileList');
+        const loadingEl = document.getElementById('dwgListLoading');
+        if (loadingEl) loadingEl.style.display = 'none';
+
+        if (data.data && data.data.length > 0) {
+          // 只显示前50个
+          const files = data.data.slice(0, 50);
+          files.forEach(f => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'file-list-item';
+            const label = f.case_name
+              ? `${f.case_name.substring(0, 12)} (${f.approval_id})`
+              : f.approval_id;
+            btn.textContent = label;
+            btn.title = `${f.filename}\n容积率: ${f.plot_ratio ?? 'N/A'}`;
+            btn.dataset.approvalId = f.approval_id;
+            // 点击时通过 fetch + fileInput 加载
+            btn.addEventListener('click', async () => {
+              try {
+                const dlResp = await fetch(`/api/cad/dwg-file/${f.approval_id}`);
+                if (!dlResp.ok) { alert('下载 DWG 失败'); return; }
+                const blob = await dlResp.blob();
+                const file = new File([blob], f.filename || `${f.approval_id}.dwg`);
+                const dt = new DataTransfer();
+                dt.items.add(file);
+                const fileInput = document.getElementById('fileInputElement');
+                fileInput.files = dt.files;
+                fileInput.dispatchEvent(new Event('change'));
+              } catch(e) { alert('加载 DWG 出错: ' + e.message); }
+            });
+            listEl.appendChild(btn);
+          });
+          if (data.data.length > 50) {
+            const more = document.createElement('p');
+            more.style.cssText = 'font-size:0.8rem;color:#6b7280;margin-top:0.5rem;';
+            more.textContent = `...共 ${data.data.length} 个案例，显示前 50 个`;
+            listEl.appendChild(more);
+          }
+        }
+      } catch(e) {
+        console.warn('加载 DWG 列表失败:', e);
+        const loadingEl = document.getElementById('dwgListLoading');
+        if (loadingEl) loadingEl.textContent = '加载失败，请检查后端服务';
+      }
+
+      // ---- 2. URL 参数自动加载 ----
+      const params = new URLSearchParams(window.location.search);
+      const caseId = params.get('case_id');
+      if (caseId) {
+        // 等待 CAD-Viewer 初始化后加载
+        const tryLoad = async () => {
+          try {
+            // 先确认 CAD-Viewer 已就绪（cad-container 中是否有 canvas）
+            const container = document.getElementById('cad-container');
+            if (!container || !container.querySelector('canvas')) {
+              setTimeout(tryLoad, 500);
+              return;
+            }
+            const resp = await fetch(`/api/cad/dwg-file-by-case/${caseId}`);
+            if (!resp.ok) { console.warn('未找到对应 DWG 文件:', caseId); return; }
+            const blob = await resp.blob();
+            const cd = resp.headers.get('content-disposition') || '';
+            const match = cd.match(/filename="?([^"]+)"?/);
+            const fileName = match ? match[1] : `${caseId}.dwg`;
+            const file = new File([blob], fileName);
+            const dt = new DataTransfer();
+            dt.items.add(file);
+            const fileInput = document.getElementById('fileInputElement');
+            fileInput.files = dt.files;
+            fileInput.dispatchEvent(new Event('change'));
+          } catch(e) { console.warn('自动加载 DWG 出错:', e); }
+        };
+        setTimeout(tryLoad, 1000);
+      }
+    })();
+    </script>
+  </body>
+</html>

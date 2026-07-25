@@ -1,0 +1,12 @@
+services:
+  cbr-bim-cad:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      # GPU 机器上的 OCR 服务（SGLang + Unlimited-OCR）地址
+      - OCR_SERVICE_URL=${OCR_SERVICE_URL:-http://host.docker.internal:10000}
+      - OCR_BASE_URL=${OCR_BASE_URL:-}
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped

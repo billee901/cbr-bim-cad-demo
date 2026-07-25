@@ -27,6 +27,7 @@ import logging
 import os
 import re
 import tempfile
+import time
 from dataclasses import dataclass, field, asdict
 from typing import Any, Dict, List, Optional
 
@@ -64,11 +65,46 @@ except ImportError:
         )
 
 # 环境变量配置 OCR 服务 URL（用户在 GPU 机器上启动 SGLang 后填这个）
+# 兼容 cbrkit-demo 的 OCR_BASE_URL 命名
 DEFAULT_OCR_SERVICE_URL = os.environ.get(
-    "OCR_SERVICE_URL", "http://localhost:10000"
+    "OCR_SERVICE_URL", os.environ.get("OCR_BASE_URL", "http://localhost:10000")
 )
 DEFAULT_OCR_MODEL = os.environ.get("OCR_MODEL", "Unlimited-OCR")
 DEFAULT_OCR_TIMEOUT = float(os.environ.get("OCR_TIMEOUT", "600"))  # 10 分钟
+
+# 真实服务健康探测缓存（避免每次请求都打一次网络）
+_OCR_PROBE_CACHE: Dict[str, Any] = {"ts": 0.0, "ok": False, "url": ""}
+_OCR_PROBE_TTL: float = 30.0
+
+
+def _has_requests() -> bool:
+    try:
+        import requests  # type: ignore
+        return True
+    except ImportError:
+        return False
+
+
+def _probe_ocr_service(url: str, timeout: float = 2.0) -> bool:
+    """真实探测 OCR 服务健康端点（/health 或 /v1/models），带 2s 短超时。"""
+    if not url:
+        return False
+    if not (_HAS_HTTPX or _has_requests()):
+        return False
+    base = url.rstrip("/")
+    for ep in (f"{base}/health", f"{base}/v1/models"):
+        try:
+            if _HAS_HTTPX:
+                with httpx.Client(timeout=timeout) as c:
+                    r = c.get(ep)
+            else:
+                import requests  # type: ignore
+                r = requests.get(ep, timeout=timeout)
+            if r.status_code < 500:
+                return True
+        except Exception:  # noqa: BLE001 - 探测失败即视为不可用
+            continue
+    return False
 
 
 @dataclass
@@ -112,6 +148,8 @@ class OCRExtractor:
     IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tiff", ".tif")
     # 支持的 PDF 扩展名
     PDF_EXTS = (".pdf",)
+    # 支持的纯文本档案（已是 markdown / 文本，无需 OCR，直接作为解析结果）
+    TEXT_EXTS = (".txt", ".md", ".markdown")
 
     def __init__(
         self,
@@ -129,7 +167,15 @@ class OCRExtractor:
         self.ocr_timeout = ocr_timeout or DEFAULT_OCR_TIMEOUT
 
     def extract(self) -> OCRExtractionResult:
-        """主提取入口。OCR 服务不可用时退化为 mock 模式。"""
+        """主提取入口。
+
+        文本档案（.txt/.md）直接作为 markdown 结果，无需 OCR；
+        OCR 服务不可用时退化为 mock 模式。
+        """
+        file_type = self._detect_file_type()
+        if file_type == "text":
+            return self._extract_text()
+
         if not self._is_ocr_available():
             return self._extract_mock()
 
@@ -297,6 +343,26 @@ class OCRExtractor:
         return paths
 
     # ------------------------------------------------------------------
+    # 纯文本档案（无需 OCR，直接作为 markdown 结果）
+    # ------------------------------------------------------------------
+
+    def _extract_text(self) -> OCRExtractionResult:
+        """读取 .txt/.md 档案内容，直接作为 OCR markdown 结果。"""
+        with open(self.file_path, "r", encoding="utf-8", errors="ignore") as f:
+            text = f.read()
+        return OCRExtractionResult(
+            source="archive",
+            file_hash=self.file_hash,
+            file_path=self.file_path,
+            file_type="text",
+            page_count=1,
+            markdown_text=text,
+            pages_markdown=[text],
+            parse_mode="text",
+            ocr_service_url=self.ocr_service_url,
+        )
+
+    # ------------------------------------------------------------------
     # Mock 模式（OCR 服务不可用时使用）
     # ------------------------------------------------------------------
 
@@ -405,15 +471,14 @@ class OCRExtractor:
     # ------------------------------------------------------------------
 
     def _is_ocr_available(self) -> bool:
-        """检测 OCR 服务是否可用（轻量探测，不实际调用）。"""
-        if not _HAS_HTTPX and not (not _HAS_HTTPX and 'requests' in globals()):
-            # httpx 和 requests 都没装
-            try:
-                import requests  # type: ignore  # noqa
-            except ImportError:
-                return False
-        # 简单探测：尝试访问 health 端点（非必须，即使失败也允许尝试调用）
-        return True
+        """真实探测 OCR 服务是否可达（带 30s 缓存）。"""
+        now = time.time()
+        cache = _OCR_PROBE_CACHE
+        if cache.get("url") == self.ocr_service_url and (now - cache["ts"]) < _OCR_PROBE_TTL:
+            return cache["ok"]
+        ok = _probe_ocr_service(self.ocr_service_url)
+        _OCR_PROBE_CACHE.update({"ts": now, "ok": ok, "url": self.ocr_service_url})
+        return ok
 
     def _detect_file_type(self) -> str:
         """根据扩展名判断文件类型。"""
@@ -422,6 +487,8 @@ class OCRExtractor:
             return "pdf"
         if ext in self.IMAGE_EXTS:
             return "image"
+        if ext in self.TEXT_EXTS:
+            return "text"
         return "unknown"
 
     @staticmethod
@@ -438,9 +505,12 @@ class OCRExtractor:
 # ---------------------------------------------------------------------------
 
 def is_archive_file(path: str) -> bool:
-    """基于扩展名的轻量检测，用于路由分发."""
-    return path.lower().endswith(
-        (".pdf", ".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tiff", ".tif")
+    """基于扩展名的轻量检测，用于路由分发（PDF / 图片 / 纯文本档案）。"""
+    p = path.lower()
+    return (
+        is_pdf_file(p)
+        or is_image_file(p)
+        or is_text_file(p)
     )
 
 
@@ -454,18 +524,19 @@ def is_image_file(path: str) -> bool:
     )
 
 
+def is_text_file(path: str) -> bool:
+    return path.lower().endswith((".txt", ".md", ".markdown"))
+
+
 def has_ocr_service() -> bool:
-    """运行时检测 OCR 服务可用性（供前端/API 显示）."""
-    # 仅检测 httpx/requests 是否可用，真实服务可用性在调用时验证
-    try:
-        import httpx  # noqa
-        return True
-    except ImportError:
-        try:
-            import requests  # noqa  # type: ignore
-            return True
-        except ImportError:
-            return False
+    """运行时真实探测 OCR 服务是否可达（带缓存，供前端/API 显示）。"""
+    now = time.time()
+    cache = _OCR_PROBE_CACHE
+    if cache.get("url") == DEFAULT_OCR_SERVICE_URL and (now - cache["ts"]) < _OCR_PROBE_TTL:
+        return cache["ok"]
+    ok = _probe_ocr_service(DEFAULT_OCR_SERVICE_URL)
+    _OCR_PROBE_CACHE.update({"ts": now, "ok": ok, "url": DEFAULT_OCR_SERVICE_URL})
+    return ok
 
 
 def has_pymupdf() -> bool:

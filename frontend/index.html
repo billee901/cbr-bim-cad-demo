@@ -3,10 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CBRkit + BIM + CAD 共享应用 Demo</title>
+    <title>基于CBR的电子报批管理平台</title>
     <link rel="stylesheet" href="/static/styles.css">
     <!-- Chart.js 用于绘制饼图 -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <!-- Leaflet 用于广州地图可视化 -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <!-- Three.js ES Module（用于 BIM 3D 体量可视化，已下载到本地） -->
     <script type="importmap">
     {
@@ -22,10 +25,11 @@
         <div class="header-inner">
             <a href="/" class="logo">
                 <span class="logo-icon">CBR</span>
-                <span class="logo-text">BIM + CAD 共享检索 Demo</span>
+                <span class="logo-text">基于CBR的电子报批管理平台</span>
             </a>
             <nav class="nav">
                 <a href="/casebase" data-route="casebase">案例库</a>
+                <a href="/map" data-route="map">广州地图</a>
                 <a href="/narrative" data-route="narrative">滚动叙事</a>
                 <a href="/archive" data-route="archive">历史档案</a>
                 <a href="/retrieve" data-route="retrieve">检索</a>
@@ -107,6 +111,35 @@
             </div>
         </section>
 
+        <!-- 广州地图视图 -->
+        <section id="view-map" class="view hidden">
+            <div class="view-header">
+                <h1>广州案例分布地图</h1>
+                <p class="view-subtitle">
+                    全部电子报批案例按「所属行政区」落在广州地图上 — 底图采用高德中文地图，颜色按容积率分级
+                </p>
+            </div>
+            <div class="map-controls">
+                <div class="map-filter">
+                    <label for="districtFilter">行政区</label>
+                    <select id="districtFilter" class="select-input">
+                        <option value="all">全部</option>
+                    </select>
+                </div>
+                <div class="map-legend" id="mapLegend">
+                    <span class="legend-label">容积率（点击筛选）：</span>
+                    <button type="button" class="legend-swatch legend-active" data-range="0" style="background:#4ade80">≤ 1.0</button>
+                    <button type="button" class="legend-swatch legend-active" data-range="1" style="background:#22d3ee">1.0-2.0</button>
+                    <button type="button" class="legend-swatch legend-active" data-range="2" style="background:#facc15">2.0-3.0</button>
+                    <button type="button" class="legend-swatch legend-active" data-range="3" style="background:#fb923c">3.0-4.0</button>
+                    <button type="button" class="legend-swatch legend-active" data-range="4" style="background:#f87171">> 4.0</button>
+                </div>
+                <div class="map-stats" id="mapStats"></div>
+            </div>
+            <div id="mapError" class="map-error hidden">暂无案例坐标数据</div>
+            <div id="mapContainer" class="map-container"></div>
+        </section>
+
         <!-- 案例库视图 -->
         <section id="view-casebase" class="view hidden">
             <div class="view-header">
@@ -144,6 +177,7 @@
                 <table class="case-table" id="caseTable">
                     <thead>
                         <tr>
+                            <th>序号</th>
                             <th>案例ID</th>
                             <th>名称</th>
                             <th>来源</th>
@@ -167,11 +201,35 @@
         <section id="view-retrieve" class="view hidden">
             <div class="view-header">
                 <h1>CBRkit 检索</h1>
-                <p class="view-subtitle">
-                    上传 IFC/DXF 或选择内置案例作为查询 — 同时检索 BIM 和 CAD 来源案例
-                </p>
+            <p class="view-subtitle">
+                上传 IFC/DXF 或选择内置案例作为查询 — 同时检索 BIM 和 CAD 来源案例
+            </p>
+        </div>
+
+        <!-- 检索配置：系统给出建议指标与权重，用户可自行决定 -->
+        <div class="retrieve-config" id="retrieveConfig">
+            <div class="config-header">
+                <div>
+                    <h2 class="config-title">检索配置</h2>
+                    <p class="config-hint">
+                        系统给出<strong>建议指标项与权重</strong>，您可勾选参与匹配的案例指标，并调整各指标 / 三维权重（权重内部自动归一化）。
+                    </p>
+                </div>
+                <button class="btn btn-secondary btn-sm" id="resetConfigBtn" type="button">恢复建议值</button>
             </div>
-            <div class="retrieve-grid">
+            <div class="config-cols">
+                <div class="config-block">
+                    <div class="config-block-title">案例指标项（属性维度）</div>
+                    <div class="indicator-list" id="indicatorList"></div>
+                </div>
+                <div class="config-block">
+                    <div class="config-block-title">三维权重</div>
+                    <div class="dim-list" id="dimList"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="retrieve-grid">
                 <!-- 左侧：查询输入 -->
                 <div class="query-panel">
                     <div class="tabs">
@@ -229,6 +287,7 @@
                     <div class="results-header">
                         <h2 id="resultsTitle">检索结果</h2>
                         <span id="resultsMode" class="mode-badge"></span>
+                        <span id="resultsConfig" class="config-summary"></span>
                     </div>
                     <div id="resultsContainer" class="results-container">
                         <div class="empty-state">
@@ -320,6 +379,56 @@
         </div>
     </div>
 
+    <!-- 坐标较准弹窗 -->
+    <div id="calibrateModal" class="modal hidden">
+        <div class="modal-content modal-wide">
+            <div class="modal-header">
+                <h2>坐标较准 · 广州独立坐标系 → WGS84</h2>
+                <button class="modal-close" id="calibrateClose">×</button>
+            </div>
+            <div class="modal-body" id="calibrateBody">
+                <p class="calib-hint">
+                    案例 CAD 坐标存的是<strong>广州市独立坐标系（老广州坐标）</strong>，与底图（OpenStreetMap / WGS84）差一个局部平移+旋转+尺度变换，导致全部案例整体偏移。
+                    请在地图上确认 <strong>3 个及以上</strong> 案例的真实位置（可用高德/Google 地图取经纬度），登记为控制点后自动拟合四参数，所有案例即可落到正确位置。
+                </p>
+
+                <div id="calibStatus" class="calib-status"></div>
+
+                <h3 class="calib-subtitle">① 登记控制点</h3>
+                <div class="calib-row">
+                    <label>案例
+                        <select id="calibCaseSelect" class="select-input"></select>
+                    </label>
+                    <label>真实经度
+                        <input id="calibLon" class="text-input" type="number" step="0.000001" placeholder="如 113.264" />
+                    </label>
+                    <label>真实纬度
+                        <input id="calibLat" class="text-input" type="number" step="0.000001" placeholder="如 23.129" />
+                    </label>
+                    <button id="calibAddBtn" class="btn btn-primary" type="button">添加</button>
+                </div>
+                <div id="calibPoints" class="calib-points"></div>
+
+                <h3 class="calib-subtitle">② 拟合并应用</h3>
+                <div class="calib-row">
+                    <button id="calibFitBtn" class="btn btn-primary" type="button">计算并应用（≥3 点）</button>
+                    <button id="calibPreviewBtn" class="btn btn-secondary" type="button">预览某案例偏移</button>
+                    <button id="calibResetBtn" class="btn btn-secondary" type="button">重置较准</button>
+                </div>
+                <div id="calibPreview" class="calib-preview hidden"></div>
+
+                <h3 class="calib-subtitle">③ 高级：直接填官方四参数</h3>
+                <div class="calib-row">
+                    <label>ΔX(m)<input id="calibDx" class="text-input" type="number" step="0.0001" /></label>
+                    <label>ΔY(m)<input id="calibDy" class="text-input" type="number" step="0.0001" /></label>
+                    <label>旋转(°)<input id="calibRot" class="text-input" type="number" step="0.000001" placeholder="弧度制，通常很小" /></label>
+                    <label>尺度<input id="calibScale" class="text-input" type="number" step="0.0000001" value="1.0" /></label>
+                    <button id="calibParamsBtn" class="btn btn-secondary" type="button">应用参数</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Loading 遮罩 -->
     <div id="loadingOverlay" class="loading-overlay hidden">
         <div class="loading-spinner"></div>
@@ -327,6 +436,7 @@
     </div>
 
     <script type="module" src="/static/bim-3d.js"></script>
+    <script type="module" src="/static/map-view.js"></script>
     <script src="/static/app.js"></script>
 </body>
 </html>

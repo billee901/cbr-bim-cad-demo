@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, UploadFile, File, HTTPException
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, FileResponse
 
 from ..schemas import StatusResponse
 from core.ocr_extractor import (
@@ -43,6 +43,9 @@ _PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 # 档案存储目录
 _ARCHIVES_DIR = _PROJECT_ROOT / "data" / "archives"
 _ARCHIVES_DIR.mkdir(parents=True, exist_ok=True)
+# 离线示例档案（无需真实 OCR 即可演示入库流程）
+_SAMPLES_DIR = _PROJECT_ROOT / "data" / "samples"
+_SAMPLES_DIR.mkdir(parents=True, exist_ok=True)
 # 案例库文件
 _CASES_FILE = _PROJECT_ROOT / "data" / "cases.json"
 
@@ -302,14 +305,44 @@ async def ingest_archive(file: UploadFile = File(...)):
 
 @router.get("/archives/{filename}")
 async def get_archive(filename: str):
-    """下载已上传的档案文件."""
+    """下载已上传的档案文件；上传目录缺失时回退到 samples。"""
     file_path = _ARCHIVES_DIR / filename
     if not file_path.exists():
+        sample_path = _SAMPLES_DIR / filename
+        if sample_path.exists():
+            return FileResponse(
+                path=str(sample_path),
+                filename=filename,
+                media_type="application/octet-stream",
+            )
         raise HTTPException(status_code=404, detail=f"档案不存在: {filename}")
 
-    from fastapi.responses import FileResponse
     return FileResponse(
         path=str(file_path),
+        filename=filename,
+        media_type="application/octet-stream",
+    )
+
+
+@router.get("/samples", response_model=StatusResponse)
+async def list_samples():
+    """列出离线示例档案（无需真实 OCR 即可演示入库流程）。"""
+    names = sorted(
+        p.name
+        for p in _SAMPLES_DIR.iterdir()
+        if p.suffix.lower() in (".txt", ".md", ".markdown")
+    ) if _SAMPLES_DIR.exists() else []
+    return StatusResponse(status="ok", data={"samples": names})
+
+
+@router.get("/samples/{filename}")
+async def get_sample(filename: str):
+    """获取离线示例档案内容（供前端「示例档案」按钮使用）。"""
+    sample_path = _SAMPLES_DIR / filename
+    if not sample_path.exists():
+        raise HTTPException(status_code=404, detail=f"示例档案不存在: {filename}")
+    return FileResponse(
+        path=str(sample_path),
         filename=filename,
         media_type="application/octet-stream",
     )

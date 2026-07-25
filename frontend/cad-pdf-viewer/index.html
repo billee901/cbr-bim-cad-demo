@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CAD 图纸查看器 (PDF)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; height: 100vh; display: flex; overflow: hidden; }
+    #sidebar { width: 280px; background: #1e293b; color: #e2e8f0; display: flex; flex-direction: column; }
+    #sidebar h1 { font-size: 15px; padding: 16px; border-bottom: 1px solid #334155; }
+    #file-list { flex: 1; overflow-y: auto; }
+    .file-item { padding: 12px 16px; cursor: pointer; border-bottom: 1px solid #2d3a4d; font-size: 13px; word-break: break-all; }
+    .file-item:hover { background: #334155; }
+    .file-item.active { background: #2563eb; }
+    #viewer { flex: 1; display: flex; flex-direction: column; background: #525659; }
+    #toolbar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: #2d3748; color: #e2e8f0; flex-wrap: wrap; }
+    #toolbar button, #toolbar select { background: #4a5568; color: #fff; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 13px; }
+    #toolbar button:hover { background: #5a6578; }
+    #toolbar input[type=number] { width: 56px; padding: 4px; border-radius: 4px; border: none; }
+    #info { font-size: 12px; color: #cbd5e1; margin-left: auto; }
+    #canvas-wrap { flex: 1; overflow: auto; display: flex; justify-content: center; padding: 16px; }
+    #pdf-canvas { background: #fff; box-shadow: 0 2px 12px rgba(0,0,0,.4); }
+    #status { padding: 8px 16px; background: #1a202c; color: #a0aec0; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div id="sidebar">
+    <h1>CAD 图纸 (DWG→PDF)</h1>
+    <div id="file-list"></div>
+  </div>
+  <div id="viewer">
+    <div id="toolbar">
+      <button id="prev">上一页</button>
+      <button id="next">下一页</button>
+      <span>第 <input type="number" id="page-num" min="1" value="1" /> / <span id="page-count">?</span> 页</span>
+      <button id="zoom-out">-</button>
+      <span id="zoom-label">100%</span>
+      <button id="zoom-in">+</button>
+      <button id="fit">适应宽度</button>
+      <label style="font-size:13px;">引擎
+        <select id="engine">
+          <option value="auto">auto (ODA→ezdwg→libredwg)</option>
+          <option value="oda">ODA (商业级,推荐)</option>
+          <option value="ezdwg">ezdwg (MIT)</option>
+          <option value="libredwg">libredwg (GPL)</option>
+        </select>
+      </label>
+      <span id="info"></span>
+    </div>
+    <div id="canvas-wrap">
+      <canvas id="pdf-canvas"></canvas>
+    </div>
+    <div id="status">加载中…</div>
+  </div>
+
+  <script type="module">
+    import * as pdfjsLib from 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.7.76/legacy/build/pdf.mjs';
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.7.76/legacy/build/pdf.worker.mjs';
+
+    const API = '/api/cad';
+    let currentPdf = null;
+    let currentPage = 1;
+    let scale = 1.0;
+    let currentId = null;
+
+    const canvas = document.getElementById('pdf-canvas');
+    const ctx = canvas.getContext('2d');
+    const statusEl = document.getElementById('status');
+    const infoEl = document.getElementById('info');
+
+    // 文件列表
+    async function loadList() {
+      const res = await fetch(`${API}/dwg-list`);
+      const data = await res.json();
+      const list = document.getElementById('file-list');
+      list.innerHTML = '';
+      (data.files || []).forEach(f => {
+        const div = document.createElement('div');
+        div.className = 'file-item';
+        div.textContent = f.approval_id;
+        div.dataset.id = f.approval_id;
+        div.onclick = () => selectFile(f.approval_id);
+        list.appendChild(div);
+      });
+      // 自动从 URL ?id= 选中
+      const params = new URLSearchParams(location.search);
+      const id = params.get('id');
+      if (id) selectFile(id);
+      else if (data.files && data.files.length) selectFile(data.files[0].approval_id);
+    }
+
+    function selectFile(id) {
+      currentId = id;
+      document.querySelectorAll('.file-item').forEach(el =>
+        el.classList.toggle('active', el.dataset.id === id));
+      const params = new URLSearchParams(location.search);
+      params.set('id', id);
+      history.replaceState(null, '', `${location.pathname}?${params}`);
+      loadPdf();
+    }
+
+    async function loadPdf() {
+      if (!currentId) return;
+      const engine = document.getElementById('engine').value;
+      statusEl.textContent = `正在用 ${engine} 引擎转换 ${currentId} …`;
+      infoEl.textContent = '';
+      try {
+        // 元信息（引擎 / 页数）
+        const infoRes = await fetch(`${API}/dwg-pdf/${encodeURIComponent(currentId)}?engine=${engine}&info=1`);
+        const info = await infoRes.json();
+        // 加载 PDF
+        const pdf = await pdfjsLib.getDocument(`${API}/dwg-pdf/${encodeURIComponent(currentId)}?engine=${engine}`).promise;
+        currentPdf = pdf;
+        currentPage = 1;
+        document.getElementById('page-count').textContent = pdf.numPages;
+        infoEl.textContent = `引擎: ${info.engine} · ${info.pages} 页 · ${(info.size_bytes/1024).toFixed(1)} KB${info.from_cache ? ' · 缓存' : ''}`;
+        renderPage();
+        statusEl.textContent = '就绪';
+      } catch (e) {
+        statusEl.textContent = '转换失败: ' + e.message;
+        console.error(e);
+      }
+    }
+
+    async function renderPage() {
+      if (!currentPdf) return;
+      const page = await currentPdf.getPage(currentPage);
+      const wrap = document.getElementById('canvas-wrap');
+      const fitScale = (wrap.clientWidth - 32) / page.getViewport({ scale: 1 }).width;
+      if (scale === 'fit') scale = fitScale;
+      const viewport = page.getViewport({ scale: scale === 'fit' ? fitScale : scale });
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+      document.getElementById('zoom-label').textContent = Math.round((scale === 'fit' ? fitScale : scale) * 100) + '%';
+      await page.render({ canvasContext: ctx, viewport }).promise;
+      document.getElementById('page-num').value = currentPage;
+    }
+
+    // 工具栏事件
+    document.getElementById('prev').onclick = () => { if (currentPage > 1) { currentPage--; renderPage(); } };
+    document.getElementById('next').onclick = () => { if (currentPdf && currentPage < currentPdf.numPages) { currentPage++; renderPage(); } };
+    document.getElementById('page-num').onchange = (e) => {
+      const n = parseInt(e.target.value); if (currentPdf && n >= 1 && n <= currentPdf.numPages) { currentPage = n; renderPage(); }
+    };
+    document.getElementById('zoom-in').onclick = () => { scale = Math.min(scale === 'fit' ? 1 : scale * 1.2, 5); renderPage(); };
+    document.getElementById('zoom-out').onclick = () => { scale = Math.max(scale === 'fit' ? 1 : scale / 1.2, 0.2); renderPage(); };
+    document.getElementById('fit').onclick = () => { scale = 'fit'; renderPage(); };
+    document.getElementById('engine').onchange = () => loadPdf();
+
+    loadList();
+  </script>
+</body>
+</html>

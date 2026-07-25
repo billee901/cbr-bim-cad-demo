@@ -47,6 +47,12 @@ async def retrieval_health():
             "weights": {
                 "cbrkit": {"attr": 0.30, "bim": 0.40, "cad": 0.30},
                 "fallback": {"attr": 0.50, "bim": 0.30, "cad": 0.20},
+                "extra_dims": {
+                    "geo": "建筑轮廓 WKT IoU（有几何数据时启用）",
+                    "struct": "CAD 实体类型构成余弦（有 dwg 时启用）",
+                    "space": "BIM 楼层竖向分布（有楼层数据时启用）",
+                    "extra_total_weight": 0.20,
+                },
             },
         },
     )
@@ -74,6 +80,7 @@ async def retrieve_by_case_id(req: RetrieveByCaseIdRequest):
         top_k=req.top_k,
         weights=req.weights,
         force_fallback=req.force_fallback,
+        indicator_weights=req.indicator_weights,
     )
 
     return RetrieveResponse(
@@ -119,7 +126,9 @@ async def retrieve_by_manual(req: RetrieveByManualRequest):
         new_case=query_case,
         casebase=cases,
         top_k=req.top_k,
+        weights=req.weights,
         force_fallback=req.force_fallback,
+        indicator_weights=req.indicator_weights,
     )
 
     return RetrieveResponse(
@@ -169,12 +178,26 @@ async def ab_compare(req: RetrieveByCaseIdRequest):
 
 @router.get("/weights", response_model=StatusResponse)
 async def get_weights():
-    """获取当前权重配置"""
-    from core.similarity import DEFAULT_WEIGHTS, FALLBACK_WEIGHTS
+    """获取 CBR 检索配置（系统建议项，用户可自行勾选指标并调整权重）"""
+    from core.similarity import (
+        DEFAULT_WEIGHTS,
+        FALLBACK_WEIGHTS,
+        ATTRIBUTE_INDICATORS,
+        DIM_INDICATORS,
+        DEFAULT_ENABLED_INDICATORS,
+        _NORMALIZE_RANGES,
+    )
     return StatusResponse(
         status="ok",
         data={
-            "default": DEFAULT_WEIGHTS,
-            "fallback": FALLBACK_WEIGHTS,
+            "note": "以上为系统建议项；用户可自行勾选参与的案例指标并调整各指标/三维权重，权重内部自动归一化",
+            "dim_weights": {
+                "default": DEFAULT_WEIGHTS,
+                "fallback": FALLBACK_WEIGHTS,
+            },
+            "dim_indicators": DIM_INDICATORS,
+            "attribute_indicators": ATTRIBUTE_INDICATORS,
+            "enabled_by_default": DEFAULT_ENABLED_INDICATORS,
+            "normalize_ranges": {k: list(v) for k, v in _NORMALIZE_RANGES.items()},
         },
     )

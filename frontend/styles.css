@@ -507,6 +507,86 @@ pre#aboutStatus {
     line-height: 1;
 }
 .modal-body { padding: 20px; overflow-y: auto; }
+.modal-wide { max-width: 760px; }
+
+/* ========== 坐标较准面板 ========== */
+.calib-hint {
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--text-light);
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 14px;
+    margin: 0 0 14px;
+}
+.calib-status {
+    font-size: 13px;
+    padding: 8px 12px;
+    border-radius: 6px;
+    margin-bottom: 14px;
+}
+.calib-status.ok { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+.calib-status.warn { background: #fffbeb; color: #92400e; border: 1px solid #fde68a; }
+.calib-subtitle { font-size: 14px; margin: 16px 0 8px; }
+.calib-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 14px;
+    align-items: flex-end;
+    margin-bottom: 10px;
+}
+.calib-row label {
+    display: flex;
+    flex-direction: column;
+    font-size: 12px;
+    color: var(--text-light);
+    gap: 4px;
+}
+.calib-row .text-input,
+.calib-row .select-input {
+    min-width: 130px;
+    padding: 7px 9px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--card-bg);
+    color: var(--text);
+    font-size: 13px;
+}
+.calib-points { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.calib-point {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 13px;
+    padding: 6px 10px;
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+}
+.calib-point span:first-child { font-weight: 600; }
+.calib-point span:nth-child(2) { color: var(--text-light); flex: 1; }
+.calib-del {
+    border: none;
+    background: #fee2e2;
+    color: #b91c1c;
+    border-radius: 5px;
+    padding: 4px 10px;
+    cursor: pointer;
+    font-size: 12px;
+}
+.calib-empty { font-size: 13px; color: var(--text-light); }
+.calib-preview {
+    margin-top: 10px;
+    font-size: 13px;
+    line-height: 1.7;
+    background: #f1f5f9;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 14px;
+}
+.calib-preview .calib-shift { color: #b45309; font-weight: 600; }
+#openCalibrateBtn { white-space: nowrap; }
 .chart-container {
     position: relative;
     height: 300px;
@@ -541,6 +621,83 @@ pre#aboutStatus {
     color: var(--text-light);
     margin: 0 0 12px;
     line-height: 1.5;
+}
+
+/* ========== CAD 图形缩放视图 ========== */
+.cad-viewport-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 12px 0 8px;
+}
+.cad-zoom-controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.cad-zoom-controls button {
+    min-width: 34px;
+    height: 32px;
+    padding: 0 10px;
+    border: 1px solid var(--border);
+    background: var(--card-bg);
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 16px;
+    line-height: 1;
+    color: var(--text);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.15s ease;
+}
+.cad-zoom-controls button:hover { background: #f3f4f6; }
+.cad-zoom-controls button:active { background: #e5e7eb; }
+.cad-zoom-label {
+    min-width: 54px;
+    text-align: center;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-light);
+    user-select: none;
+}
+.cad-svg-viewport {
+    position: relative;
+    height: 460px;
+    background: #fafafa;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    cursor: grab;
+    touch-action: none;
+}
+.cad-svg-viewport.grabbing { cursor: grabbing; }
+.cad-svg-stage {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform-origin: 0 0;
+    will-change: transform;
+}
+/* CAD SVG 充满显示框：宽高撑满视口，按 meet 等比适配（保留纵横比，最大化填充） */
+#cadSvgStage #cadPreviewSvg {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    overflow: hidden;
+}
+#cadSvgStage #cadPreviewSvg svg {
+    display: block;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: none;
 }
 
 /* ========== 2D/3D 预览切换 ========== */
@@ -1025,4 +1182,321 @@ pre#aboutStatus {
     padding: 2px 6px;
     border-radius: 4px;
     font-size: 11px;
+}
+
+/* ========== 广州地图视图 ========== */
+.map-container {
+    width: 100%;
+    height: calc(100vh - 220px);
+    min-height: 500px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    z-index: 1;
+}
+.map-controls {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    padding: 8px 0 12px;
+    flex-wrap: wrap;
+}
+.map-legend {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: wrap;
+}
+.legend-label {
+    font-size: 12px;
+    color: var(--text-light);
+    margin-right: 4px;
+    font-weight: 500;
+}
+.legend-swatch {
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    color: #1f2937;
+    font-weight: 500;
+    border: 2px solid transparent;
+    cursor: pointer;
+    user-select: none;
+    font-family: inherit;
+    line-height: 1.4;
+    transition: opacity 0.15s ease, filter 0.15s ease, box-shadow 0.15s ease;
+}
+.legend-swatch.legend-active {
+    border-color: #111827;
+    box-shadow: 0 0 0 1px #fff inset;
+}
+.legend-swatch.legend-inactive {
+    opacity: 0.35;
+    filter: grayscale(0.7);
+}
+.legend-swatch:hover {
+    filter: brightness(1.05);
+}
+.map-stats {
+    display: flex;
+    gap: 16px;
+    font-size: 12px;
+    color: var(--text-light);
+}
+.map-stats .stat-item {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+.map-error {
+    padding: 20px;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    border-radius: var(--radius);
+    color: var(--danger);
+    text-align: center;
+    margin-bottom: 12px;
+}
+
+/* ========== 检索配置（用户自定义指标项与权重） ========== */
+.retrieve-config {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+    margin-bottom: 20px;
+    box-shadow: var(--shadow-sm);
+}
+.config-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 14px;
+}
+.config-title {
+    font-size: 16px;
+    margin: 0 0 4px;
+    color: var(--text);
+}
+.config-hint {
+    font-size: 12px;
+    color: var(--text-light);
+    margin: 0;
+    line-height: 1.6;
+    max-width: 720px;
+}
+.config-hint strong { color: var(--primary); }
+.config-cols {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+}
+.config-block {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 14px 16px;
+}
+.config-block-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 10px;
+}
+.indicator-list { display: flex; flex-direction: column; gap: 8px; }
+.indicator-row {
+    display: grid;
+    grid-template-columns: 1fr 90px;
+    align-items: center;
+    gap: 10px;
+}
+.indicator-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    cursor: pointer;
+    color: var(--text);
+}
+.indicator-check input { width: 16px; height: 16px; cursor: pointer; }
+.indicator-weight,
+.dim-weight {
+    width: 100%;
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 13px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    background: var(--card-bg);
+    color: var(--text);
+}
+.indicator-weight:focus,
+.dim-weight:focus { outline: none; border-color: var(--primary); }
+.dim-list { display: flex; flex-direction: column; gap: 8px; }
+.dim-row {
+    display: grid;
+    grid-template-columns: 1fr 90px;
+    align-items: center;
+    gap: 10px;
+}
+.dim-label { font-size: 13px; color: var(--text); }
+.config-summary {
+    font-size: 12px;
+    color: var(--primary);
+    font-weight: 500;
+    margin-left: 8px;
+}
+
+@media (max-width: 768px) {
+    .config-cols { grid-template-columns: 1fr; }
+}
+
+/* 弹窗样式（Leaflet popup） */
+.case-popup .leaflet-popup-content-wrapper {
+    border-radius: 8px;
+    padding: 0;
+}
+.popup-content {
+    padding: 8px 4px;
+    min-width: 220px;
+}
+.popup-title {
+    font-size: 14px;
+    font-weight: 600;
+    margin-bottom: 2px;
+    color: var(--text);
+}
+.popup-id {
+    font-size: 10px;
+    color: var(--text-light);
+    margin-bottom: 8px;
+    word-break: break-all;
+}
+.popup-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+}
+.popup-table td {
+    padding: 3px 4px;
+    border-bottom: 1px solid var(--border);
+}
+.popup-table td:first-child {
+    color: var(--text-light);
+    width: 80px;
+}
+.popup-table td:last-child {
+    font-weight: 500;
+    text-align: right;
+}
+.popup-table tr:last-child td {
+    border-bottom: none;
+}
+.popup-link {
+    display: inline-block;
+    margin-top: 8px;
+    font-size: 12px;
+    color: var(--primary);
+    text-decoration: none;
+    font-weight: 500;
+}
+.popup-link:hover {
+    text-decoration: underline;
+}
+.popup-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+}
+.popup-btn {
+    flex: 1;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+.popup-link.popup-btn {
+    background: var(--primary);
+    color: #fff;
+    border-color: var(--primary);
+    text-decoration: none;
+    text-align: center;
+}
+.popup-link.popup-btn:hover {
+    text-decoration: none;
+    filter: brightness(1.05);
+}
+.popup-close-btn {
+    background: #f3f4f6;
+    color: var(--text);
+}
+.popup-close-btn:hover {
+    background: #e5e7eb;
+}
+
+/* ========== 检索结果：分维度相似度条形 ========== */
+.sim-detail {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.sim-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+}
+.sim-label {
+    width: 32px;
+    color: var(--text-light);
+    font-weight: 500;
+    flex-shrink: 0;
+}
+.sim-bar {
+    flex: 1;
+    height: 8px;
+    background: var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+}
+.sim-fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 0.3s ease;
+}
+.sim-pct {
+    width: 34px;
+    text-align: right;
+    color: var(--text);
+    font-weight: 600;
+    flex-shrink: 0;
+}
+
+/* ========== 地图行政区筛选 ========== */
+.map-filter {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.map-filter label {
+    font-size: 12px;
+    color: var(--text-light);
+    font-weight: 500;
+}
+.select-input {
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--card-bg);
+    color: var(--text);
+    font-size: 12px;
+    cursor: pointer;
 }
