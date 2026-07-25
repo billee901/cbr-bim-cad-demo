@@ -34,3 +34,6 @@ data/cache/
 
 # Generated SVG cache (large, regenerate locally)
 data/svg_cache/
+
+# GitNexus local index (generated, regenerable)
+.gitnexus/
